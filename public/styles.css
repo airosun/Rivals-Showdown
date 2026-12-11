@@ -129,3 +129,20 @@ main { padding: 18px; max-width: 1400px; margin: 0 auto; }
   .starter-pool { grid-template-columns: repeat(3, 1fr); }
   .dex-detail .stats { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* role icons */
+.role-icons { display: inline-flex; gap: 3px; vertical-align: middle; align-items: center; }
+.role-icon { object-fit: contain; vertical-align: middle; }
+.dex-list .role-icons { min-width: 60px; }
+.portrait img.art { transition: none; }
+
+/* studio */
+.studio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.studio-item { display: flex; gap: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.studio-frame { flex: none; border-radius: 10px; overflow: hidden; cursor: grab; border: 2px solid var(--me); touch-action: none; user-select: none; }
+.studio-frame.card { border-color: var(--line); }
+.studio-frame:active { cursor: grabbing; }
+.studio-ctrl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; min-width: 0; flex: 1; }
+.studio-ctrl label { display: flex; gap: 6px; align-items: center; }
+.studio-ctrl input[type=range] { flex: 1; }
+.studio-file { font-size: 11px; word-break: break-all; }

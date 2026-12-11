@@ -5,6 +5,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const game = require('./src/game');
 const publicData = require('./src/publicData').build();
+const placements = require('./src/placements');
 
 const app = express();
 const server = http.createServer(app);
@@ -13,6 +14,27 @@ const PORT = process.env.PORT || 3000;
 const BOT_DELAY = Number(process.env.BOT_DELAY || 650);
 
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '1mb' }));
+// Image placement studio: anyone can read, saving needs STUDIO_PASSWORD
+app.get('/api/placements', (req, res) => res.json(placements.get()));
+app.get('/api/studio/status', (req, res) => res.json({ persistent: placements.persistent(), locked: !!process.env.STUDIO_PASSWORD }));
+const failedTries = new Map();
+app.post('/api/studio/:op', async (req, res) => {
+  const ip = req.ip;
+  const f = failedTries.get(ip) || { n: 0, t: 0 };
+  if (f.n >= 8 && Date.now() - f.t < 10 * 60 * 1000) return res.status(429).json({ error: 'Too many wrong passwords. Try again in a few minutes.' });
+  if (!placements.checkPassword(req.body && req.body.password)) {
+    failedTries.set(ip, { n: f.n + 1, t: Date.now() });
+    return res.status(401).json({ error: process.env.STUDIO_PASSWORD ? 'Wrong password.' : 'Saving is disabled: STUDIO_PASSWORD is not set on the server.' });
+  }
+  failedTries.delete(ip);
+  if (req.params.op === 'unlock') return res.json({ ok: true });
+  if (req.params.op === 'save') {
+    try { await placements.save(placements.clean(req.body.placements)); return res.json({ ok: true, persistent: placements.persistent() }); }
+    catch (e) { console.error(e); return res.status(500).json({ error: 'Save failed.' }); }
+  }
+  res.status(404).json({ error: 'Unknown action.' });
+});
 app.get('/api/data', (req, res) => res.json(publicData));
 app.get('/healthz', (req, res) => res.send('ok'));
 
@@ -135,4 +157,6 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => console.log(`Rivals Showdown on http://localhost:${PORT}`));
+placements.init().catch((e) => console.error('placements init failed', e)).finally(() => {
+  server.listen(PORT, () => console.log(`Rivals Showdown on http://localhost:${PORT}`));
+});

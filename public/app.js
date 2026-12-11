@@ -27,6 +27,7 @@ const App = {
 
   async init() {
     this.data = await (await fetch('/api/data')).json();
+    try { PLACEMENTS = await (await fetch('/api/placements')).json(); } catch { PLACEMENTS = {}; }
     this.rosterById = Object.fromEntries(this.data.roster.map((r) => [r.id, r]));
     this.render();
   },
@@ -39,6 +40,10 @@ const App = {
   // ---------- helpers ----------
   entryForm(e) { const r = this.rosterById[e.hero]; return r.roles ? r.roles[e.role || 'Duelist'] : r.startForm; },
   entryRole(e) { return this.data.forms[this.entryForm(e)].role; },
+  roleIcons(role, size = 18) {
+    const roles = role === 'Any' ? ROLES : [role];
+    return `<span class="role-icons" title="${role === 'Any' ? 'Any role' : role}">${roles.map((r) => `<img class="role-icon" style="width:${size}px;height:${size}px" alt="${r}" src="/images/logos/${r.toLowerCase()}.webp" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'role-chip role-${r}',textContent:'${r}'}))">`).join('')}</span>`;
+  },
   entryName(e) { const r = this.rosterById[e.hero]; return e.skin && r.skins && r.skins[e.skin] ? r.skins[e.skin] : this.data.forms[this.entryForm(e)].name; },
   teamProblem(team) {
     if (team.length !== 6) return `${team.length}/6 heroes`;
@@ -56,7 +61,7 @@ const App = {
     const logoIds = opts.logo ? [...new Set([].concat(opts.logo).filter(Boolean))] : [];
     const logo = logoIds.flatMap((id) => EXT.map((x) => `/images/logos/${enc(id)}.${x}`));
     const logoImg = (cls) => (logo.length ? `<img class="${cls}" alt="" src="${logo[0]}" data-c="${logo.slice(1).join('|')}" onerror="imgErr(this)">` : '');
-    const art = `<img class="art" alt="" src="${cands[0]}" data-c="${cands.slice(1).join('|')}" onerror="imgErr(this)">`;
+    const art = `<img class="art" alt="" src="${cands[0]}" data-c="${cands.slice(1).join('|')}" onerror="imgErr(this)" onload="imgLoad(this)">`;
     if (opts.card) return `<div class="portrait card-art role-${role}">${logoImg('logo-bg')}${art}</div>`;
     return `<div class="portrait fallback role-${role}"><span class="initials">${this.initials(name)}</span>${art}${logoImg('logo')}</div>`;
   },
@@ -99,6 +104,7 @@ const App = {
     if (s === 'builder') return this.renderBuilder();
     if (s === 'dex') return this.renderDex();
     if (s === 'rules') return this.renderRules();
+    if (s === 'studio') return Studio.render();
     if (s === 'play') return this.renderPlay();
   },
 
@@ -144,10 +150,10 @@ const App = {
       const e = this.team[i];
       if (!e) return `<div class="slot muted">Empty</div>`;
       const r = this.rosterById[e.hero]; const f = this.data.forms[this.entryForm(e)];
-      const roleSel = r.roles ? `<select onchange="App.setRole(${i},this.value)">${ROLES.map((x) => `<option ${x === (e.role || 'Duelist') ? 'selected' : ''}>${x}</option>`).join('')}</select>` : `<span class="role-chip role-${f.role}">${f.role}</span>`;
+      const roleSel = r.roles ? `<select onchange="App.setRole(${i},this.value)">${ROLES.map((x) => `<option ${x === (e.role || 'Duelist') ? 'selected' : ''}>${x}</option>`).join('')}</select>` : this.roleIcons(f.role, 22);
       const skinSel = r.skins ? `<select onchange="App.setSkin(${i},this.value)"><option value="">${r.name}</option>${Object.entries(r.skins).map(([k, n]) => `<option value="${k}" ${e.skin === k ? 'selected' : ''}>${n}</option>`).join('')}</select>` : '';
       const label = e.skin && r.skins ? r.skins[e.skin] : r.name;
-      return `<div class="slot"><span class="x" onclick="App.removeHero(${i})">✕</span>${this.cardPortrait(f.id, e.skin)}<div><b>${label}</b></div>${roleSel}${skinSel}</div>`;
+      return `<div class="slot"><span class="x" onclick="App.removeHero(${i})">✕</span>${this.cardPortrait(f.id, e.skin)}<div><b>${label}</b></div>${r.roles ? this.roleIcons(f.role, 22) : ''}${roleSel}${skinSel}</div>`;
     }).join('');
     $app.innerHTML = `
       <div class="builder">
@@ -156,7 +162,7 @@ const App = {
             <span class="muted" style="margin-left:auto">Click a hero to add · right-click for details</span></div>
           <div class="hero-grid">${list.map((r) => `
             <div class="hero-card role-${r.roles ? 'Any' : r.role} ${inTeam.has(r.id) ? 'picked' : ''}" onclick="App.addHero('${r.id}')" oncontextmenu="event.preventDefault();App.heroModal('${r.id}')">
-              ${this.rosterPortrait(r)}<div class="name">${r.name}</div><div class="muted">${r.roles ? 'Any role' : r.role}</div>
+              ${this.rosterPortrait(r)}<div class="name">${r.name}</div><div>${this.roleIcons(r.roles ? 'Any' : r.role)}</div>
             </div>`).join('')}</div>
         </div>
         <div class="card col" style="position:sticky;top:70px;align-self:start">
@@ -205,11 +211,11 @@ const App = {
     const tus = this.data.teamups.filter((t) => t.gainer === base || t.anchor === base);
     const nameOf = (b) => (this.rosterById[b] || {}).name || b;
     return `<div class="row" style="align-items:flex-start"><div style="width:120px">${this.rosterPortrait(r)}</div>
-      <div><h2>${r.name}</h2><span class="role-chip role-${r.roles ? 'Any' : r.role}">${r.roles ? 'Pick a role at team build' : r.role}</span></div></div>`
+      <div><h2>${r.name}</h2>${this.roleIcons(r.roles ? 'Any' : r.role, 28)} <span class="muted">${r.roles ? 'Pick a role at team build' : r.role}</span></div></div>`
       + formIds.map((fid) => {
         const f = this.data.forms[fid];
         const kit = ['basic', 'a1', 'a2', 'ult'].map((k) => f.kit[k] ? `<div class="ability role-${f.role}"><b>${{ basic: 'Basic', a1: 'Ability 1', a2: 'Ability 2', ult: 'Ultimate' }[k]}: ${esc(f.kit[k].name)}</b> <span class="sum">${esc(f.kit[k].summary)}</span><div>${esc(f.kit[k].text)}</div></div>` : '').join('');
-        return `<div class="dex-detail" style="margin-top:14px">${formIds.length > 1 ? `<h3>${f.name}${r.roles ? ` (${f.role})` : ''}</h3>` : ''}
+        return `<div class="dex-detail" style="margin-top:14px">${formIds.length > 1 ? `<h3>${f.name} ${r.roles ? this.roleIcons(f.role, 20) : ''}</h3>` : ''}
           <div class="stats">${[['HP', f.hp], ['ATK', f.atk], ['DEF', f.def], ['SPD', f.spd], ['Move', f.move], ['Trait', f.trait]].map(([k, v]) => `<div class="stat"><b>${v}</b><span class="muted">${k}</span></div>`).join('')}</div>
           <div class="ability"><b>Passive: ${esc(f.passive.name)}</b><div>${esc(f.passive.text)}</div></div>${kit}</div>`;
       }).join('')
@@ -220,7 +226,7 @@ const App = {
     if (!this.dexId) this.dexId = this.data.roster[0].id;
     $app.innerHTML = `<div class="dex">
       <div class="card"><input placeholder="Search" style="width:100%;margin-bottom:8px" oninput="App.dexFilter(this.value)"><div class="dex-list" id="dexlist">
-        ${this.data.roster.map((r) => `<button data-n="${r.name.toLowerCase()}" onclick="App.dexId='${r.id}';App.render()" style="${r.id === this.dexId ? 'border-color:var(--accent)' : ''}"><span class="role-chip role-${r.roles ? 'Any' : r.role}">${(r.roles ? 'ANY' : r.role.slice(0, 3)).toUpperCase()}</span>${r.name}</button>`).join('')}
+        ${this.data.roster.map((r) => `<button data-n="${r.name.toLowerCase()}" onclick="App.dexId='${r.id}';App.render()" style="${r.id === this.dexId ? 'border-color:var(--accent)' : ''}">${this.roleIcons(r.roles ? 'Any' : r.role)}${r.name}</button>`).join('')}
       </div></div>
       <div class="card">${this.heroHtml(this.dexId)}</div></div>`;
   },
@@ -267,7 +273,7 @@ const App = {
     const pool = me.team.map((e) => {
       const f = this.data.forms[this.entryForm(e)];
       const cls = this.starterSel === e.hero ? 'sel' : placedHero(e.hero) ? 'placed' : '';
-      return `<div class="hero-card role-${f.role} ${cls}" onclick="App.starterPick('${e.hero}')">${this.cardPortrait(f.id, e.skin)}<div class="name">${this.entryName(e)}</div><span class="role-chip role-${f.role}">${f.role}</span></div>`;
+      return `<div class="hero-card role-${f.role} ${cls}" onclick="App.starterPick('${e.hero}')">${this.cardPortrait(f.id, e.skin)}<div class="name">${this.entryName(e)}</div>${this.roleIcons(f.role)}</div>`;
     }).join('');
     const foePool = foe.team.map((e) => { const f = this.data.forms[this.entryForm(e)]; return `<div class="hero-card role-${f.role}" oncontextmenu="event.preventDefault();App.heroModal('${e.hero}')">${this.cardPortrait(f.id, e.skin)}<div class="name">${this.entryName(e)}</div></div>`; }).join('');
     const grid = ['F', 'B'].map((row) => [0, 1, 2, 3, 4].map((lane) => {
@@ -430,6 +436,139 @@ const App = {
       }
     }
   },
+};
+
+let PLACEMENTS = {};
+function imgKey(el) { try { return decodeURIComponent(new URL(el.src).pathname.replace(/^\/images\//, '')); } catch { return ''; } }
+function applyPlacement(el, p) {
+  if (!p) { el.style.objectPosition = ''; el.style.transform = ''; el.style.transformOrigin = ''; return; }
+  el.style.objectPosition = `${p.x}% ${p.y}%`;
+  el.style.transformOrigin = `${p.x}% ${p.y}%`;
+  el.style.transform = p.zoom && p.zoom !== 1 ? `scale(${p.zoom})` : '';
+}
+function imgLoad(el) {
+  const key = imgKey(el); el.dataset.key = key;
+  applyPlacement(el, PLACEMENTS[key]);
+  if (el.dataset.studio) Studio.loaded(el, key);
+}
+
+// ---------- Image Studio ----------
+const Studio = {
+  pw: '', unlocked: false, kind: 'card', q: '', dirty: false, status: null,
+  variants() {
+    const out = [];
+    for (const r of App.data.roster) {
+      const formIds = r.roles ? ROLES.map((x) => r.roles[x]) : r.forms || [r.startForm];
+      if (this.kind === 'card') {
+        const f = App.data.forms[formIds[0]];
+        out.push({ label: r.name, ids: App.cardIds(f, r), folders: ['heroes'], logo: [r.id, r.name.toLowerCase()] });
+        if (r.skins) for (const [k, n] of Object.entries(r.skins)) out.push({ label: n, ids: App.cardIds(f, r, k), folders: ['heroes'], logo: [r.id, r.name.toLowerCase()] });
+      } else {
+        const seen = new Set();
+        for (const fid of formIds) {
+          const f = App.data.forms[fid];
+          const ids = [f.id, f.name.toLowerCase(), f.img, f.base, r.name.toLowerCase()];
+          const label = formIds.length > 1 ? `${r.name} — ${f.name}${r.roles ? ' (' + f.role + ')' : ''}` : r.name;
+          out.push({ label, ids, folders: ['sprites', 'heroes'], dedupe: seen });
+        }
+        if (r.skins) for (const n of Object.values(r.skins)) out.push({ label: n, ids: [n.toLowerCase(), r.id], folders: ['sprites', 'heroes'] });
+        for (const [st, file] of Object.entries(STATUS_SPRITES)) {
+          const owner = { darkchylde: 'magik', kumiho: 'white-fox', halfDemon: 'the-hood', diamond: 'emma-frost' }[st];
+          if (owner === r.id) out.push({ label: `${r.name} — ${file}`, ids: [file], folders: ['sprites'] });
+        }
+      }
+    }
+    return out.filter((v) => v.label.toLowerCase().includes(this.q.toLowerCase()));
+  },
+  imgTag(v, i) {
+    const enc = encodeURIComponent; const c = [];
+    for (const d of v.folders) for (const id of [...new Set(v.ids.filter(Boolean))]) for (const x of EXT) c.push(`/images/${d}/${enc(id)}.${x}`);
+    return `<img class="art" data-studio="${i}" alt="" src="${c[0]}" data-c="${c.slice(1).join('|')}" onerror="imgErr(this)" onload="imgLoad(this)" draggable="false">`;
+  },
+  render() {
+    const vs = this.variants();
+    const size = this.kind === 'card' ? 140 : 112;
+    $app.innerHTML = `<div class="card col">
+      <div class="row"><h2 style="margin:0;flex:1">Image Studio</h2>
+        ${this.unlocked ? '<span class="check ok">Unlocked</span>' : `<input id="spw" type="password" placeholder="Studio password" value="${esc(this.pw)}"><button onclick="Studio.unlock()">Unlock</button>`}
+        <button class="primary" ${this.unlocked && this.dirty ? '' : 'disabled'} onclick="Studio.save()">Save placements</button></div>
+      <div class="muted">Drag an image to move it, scroll (or use the slider) to zoom. Changes preview right away; they only reach other players once saved.
+        ${this.status && !this.status.persistent ? '<br><b style="color:var(--due)">Saves currently go to a file that resets when the server redeploys — connect a database to keep them.</b>' : ''}</div>
+      <div class="row">
+        <div class="filters" style="margin:0">${[['card', 'Card art (selection & Herodex)'], ['sprite', 'Battle sprites']].map(([k, l]) => `<button class="${this.kind === k ? 'on' : ''}" onclick="Studio.kind='${k}';Studio.render()">${l}</button>`).join('')}</div>
+        <input placeholder="Search heroes" value="${esc(this.q)}" oninput="Studio.q=this.value;clearTimeout(Studio._t);Studio._t=setTimeout(()=>{Studio.render();const i=document.querySelector('#studio-q');},250)" style="margin-left:auto">
+      </div>
+      <div class="studio-grid">${vs.map((v, i) => `
+        <div class="studio-item" id="si${i}">
+          <div class="studio-frame ${this.kind}" style="width:${size}px;height:${size}px" onmousedown="Studio.dragStart(event,${i})" onwheel="Studio.wheel(event,${i})" ontouchstart="Studio.dragStart(event,${i})">
+            ${this.kind === 'card' ? `<div class="portrait card-art" style="height:100%">${this.logoTag(v)}${this.imgTag(v, i)}</div>` : `<div class="portrait" style="height:100%">${this.imgTag(v, i)}</div>`}
+          </div>
+          <div class="studio-ctrl"><b>${esc(v.label)}</b><div class="muted studio-file" id="sf${i}">no image found</div>
+            <label>X <input type="range" min="0" max="100" step="1" id="sx${i}" oninput="Studio.set(${i},'x',this.value)"></label>
+            <label>Y <input type="range" min="0" max="100" step="1" id="sy${i}" oninput="Studio.set(${i},'y',this.value)"></label>
+            <label>Zoom <input type="range" min="0.5" max="3" step="0.05" id="sz${i}" oninput="Studio.set(${i},'zoom',this.value)"></label>
+            <button onclick="Studio.reset(${i})">Reset</button></div>
+        </div>`).join('')}</div></div>`;
+  },
+  logoTag(v) {
+    const c = v.logo.flatMap((id) => EXT.map((x) => `/images/logos/${encodeURIComponent(id)}.${x}`));
+    return `<img class="logo-bg" alt="" src="${c[0]}" data-c="${c.slice(1).join('|')}" onerror="imgErr(this)">`;
+  },
+  el(i) { return document.querySelector(`img[data-studio="${i}"]`); },
+  loaded(el, key) {
+    const i = el.dataset.studio;
+    const f = document.getElementById('sf' + i); if (f) f.textContent = key;
+    const p = PLACEMENTS[key] || { x: 50, y: 50, zoom: 1 };
+    const set = (id, v) => { const x = document.getElementById(id + i); if (x) x.value = v; };
+    set('sx', p.x); set('sy', p.y); set('sz', p.zoom);
+  },
+  cur(i) { const el = this.el(i); if (!el || !el.dataset.key) return null; return { el, key: el.dataset.key, p: { x: 50, y: 50, zoom: 1, ...(PLACEMENTS[el.dataset.key] || {}) } }; },
+  set(i, k, v) {
+    const c = this.cur(i); if (!c) return;
+    c.p[k] = +v; PLACEMENTS[c.key] = c.p; applyPlacement(c.el, c.p); this.markDirty();
+  },
+  reset(i) { const c = this.cur(i); if (!c) return; delete PLACEMENTS[c.key]; applyPlacement(c.el, null); this.loaded(c.el, c.key); this.markDirty(); },
+  markDirty() { if (!this.dirty) { this.dirty = true; const b = document.querySelector('.studio-grid') && document.querySelector('button.primary[onclick="Studio.save()"]'); if (b && this.unlocked) b.disabled = false; } },
+  wheel(ev, i) {
+    ev.preventDefault();
+    const c = this.cur(i); if (!c) return;
+    c.p.zoom = Math.min(3, Math.max(0.5, +(c.p.zoom - Math.sign(ev.deltaY) * 0.05).toFixed(2)));
+    PLACEMENTS[c.key] = c.p; applyPlacement(c.el, c.p); this.loaded(c.el, c.key); this.markDirty();
+  },
+  dragStart(ev, i) {
+    const c = this.cur(i); if (!c) return;
+    ev.preventDefault();
+    const pt = (e) => (e.touches ? e.touches[0] : e);
+    const start = pt(ev); const sx = start.clientX, sy = start.clientY; const p0 = { ...c.p };
+    const box = ev.currentTarget.getBoundingClientRect();
+    const move = (e) => {
+      const q = pt(e);
+      // dragging right shows more of the left side, so object-position moves the opposite way
+      c.p.x = Math.min(100, Math.max(0, p0.x - ((q.clientX - sx) / box.width) * 100 / c.p.zoom));
+      c.p.y = Math.min(100, Math.max(0, p0.y - ((q.clientY - sy) / box.height) * 100 / c.p.zoom));
+      c.p.x = Math.round(c.p.x); c.p.y = Math.round(c.p.y);
+      PLACEMENTS[c.key] = c.p; applyPlacement(c.el, c.p); this.loaded(c.el, c.key);
+    };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up); this.markDirty(); };
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', up);
+  },
+  async post(op, body) {
+    const r = await fetch('/api/studio/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: this.pw, ...body }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Request failed');
+    return j;
+  },
+  async unlock() {
+    this.pw = document.getElementById('spw').value;
+    try { await this.post('unlock'); this.unlocked = true; App.toast('Studio unlocked.'); this.render(); }
+    catch (e) { App.toast(esc(e.message)); }
+  },
+  async save() {
+    try { const j = await this.post('save', { placements: PLACEMENTS }); this.dirty = false; App.toast(j.persistent ? 'Placements saved.' : 'Saved (until the next redeploy — no database connected).'); this.render(); }
+    catch (e) { App.toast(esc(e.message)); }
+  },
+  async open() { try { this.status = await (await fetch('/api/studio/status')).json(); } catch { this.status = null; } App.go('studio'); },
 };
 
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }

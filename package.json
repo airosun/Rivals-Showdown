@@ -9,9 +9,12 @@
     "simulate": "node scripts/simulate.js 200 --heroes",
     "test": "node scripts/simulate.js 300"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "express": "^4.19.2",
+    "pg": "^8.23.1",
     "socket.io": "^4.7.5"
   }
 }
