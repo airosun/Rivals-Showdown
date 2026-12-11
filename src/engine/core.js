@@ -26,6 +26,8 @@ function pick(state, arr) { return arr.length ? arr[Math.floor(rand(state) * arr
 // ---------- log ----------
 function log(state, text, extra) {
   state.log.push({ n: state.log.length, round: state.round, text, ...(extra || {}) });
+  // log lines also go into the ordered event stream so the client can announce them one at a time
+  if (state.events) state.events.push({ type: 'log', text, ...(extra || {}) });
   if (state.log.length > 400) state.log.splice(0, state.log.length - 400);
 }
 function event(state, ev) { state.events.push(ev); }
@@ -243,7 +245,7 @@ function applyHpLoss(state, src, target, dmg, opts) {
   if (hasStatus(target, 'sleep')) removeStatus(target, 'sleep');
   state.stats.dealt[src && src.owner != null ? src.owner : 1 - target.owner] += dmg;
   state.stats.taken[target.owner] += dmg;
-  event(state, { type: 'damage', uid: target.uid, amount: dmg, src: src && src.uid });
+  event(state, { type: 'damage', uid: target.uid, amount: dmg, src: src && src.uid, hp: Math.max(0, target.hp), maxHp: target.maxHp, bonus: target.bonus.reduce((a, b) => a + b.amount, 0) });
   if (src && src.uid) runHook(state, src, 'onHitDealt', { state, attacker: src, target, dmg, action: opts.action, opts });
   if (src && src.uid && hasStatus(src, 'shieldBurn') && !opts.kind && target.alive) addStatus(state, target, 'burn', { value: 15, acts: 1, source: src.uid });
   runHook(state, target, 'onDamaged', { state, attacker: src, target, dmg, action: opts.action, opts });
@@ -287,7 +289,7 @@ function healUnit(state, src, target, power, opts = {}) {
   if (opts.overhealBonus && h > applied) addBonus(state, target, Math.min(opts.overhealBonus, h - applied), { rounds: 2 });
   if (applied > 0) {
     if (src && src.owner != null) state.stats.healed[src.owner] += applied;
-    event(state, { type: 'heal', uid: target.uid, amount: applied });
+    event(state, { type: 'heal', uid: target.uid, amount: applied, hp: target.hp, maxHp: target.maxHp });
     if (src && src.uid) runHook(state, src, 'onHeal', { state, healer: src, target, amount: applied });
   }
   return applied;
@@ -314,8 +316,9 @@ function moveUnit(state, u, to, opts = {}) {
   if (opts.forced && formDef(u.form).trait === 'Heavy') return false;
   if (opts.forced && hasStatus(u, 'unstoppable')) return false;
   if (occupied(state, to)) return false;
+  const from = { side: u.side, row: u.row, lane: u.lane };
   u.row = to.row; u.lane = to.lane;
-  event(state, { type: 'move', uid: u.uid, row: to.row, lane: to.lane });
+  event(state, { type: 'move', uid: u.uid, side: u.side, row: to.row, lane: to.lane, from, forced: !!opts.forced });
   // traps spring when an enemy enters (flight passes over traps only on its own move)
   if (!(opts.flight && !opts.forced)) triggerTraps(state, u);
   return true;

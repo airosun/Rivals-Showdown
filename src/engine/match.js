@@ -28,7 +28,27 @@ function validateTeam(team) {
   for (const e of team) if (!rosterEntry(e.hero)) return `Unknown hero: ${e.hero}`;
   const roles = team.map(entryRole);
   for (const r of ROLES) if (!roles.includes(r)) return `Team needs at least one ${r}.`;
+  for (const c of teamupChoices(team)) {
+    if (c.options.length > 1 && !c.options.some((t) => t.id === c.chosen)) return `Choose which team-up ${HEROES.forms[entryForm(c.entry)].name} uses.`;
+  }
   return null;
+}
+// every team-up both partners of which are in the team, grouped by the hero who gains it.
+// A hero can only run one team-up: when two are possible the player picks (entry.teamup).
+function teamupChoices(team) {
+  const baseOf = (e) => HEROES.forms[entryForm(e)].base;
+  const bases = team.map(baseOf);
+  const out = [];
+  for (const e of team) {
+    const options = TEAMUPS.list.filter((t) => t.gainer === baseOf(e) && bases.includes(t.anchor));
+    if (!options.length) continue;
+    const chosen = options.length === 1 ? options[0].id : e.teamup;
+    out.push({ entry: e, hero: e.hero, options, chosen });
+  }
+  return out;
+}
+function activeTeamups(team) {
+  return teamupChoices(team).map((c) => c.options.find((t) => t.id === c.chosen) || c.options[0]);
 }
 
 // ---------- create ----------
@@ -98,10 +118,8 @@ function startBattle(state) {
       state.units[u.uid] = u;
     }
     // team-ups (bench assist: both in the team of 6, effects only for fielded partners)
-    const baseIds = p.team.map((e) => HEROES.forms[entryForm(e)].base);
     const fielded = Object.values(state.units).filter((u) => u.owner === p.idx);
-    for (const tu of TEAMUPS.list) {
-      if (!baseIds.includes(tu.gainer) || !baseIds.includes(tu.anchor)) continue;
+    for (const tu of activeTeamups(p.team)) {
       const g = fielded.find((u) => u.base === tu.gainer);
       const a = fielded.find((u) => u.base === tu.anchor);
       if (g) g.teamups.push(tu.id);
@@ -155,6 +173,7 @@ function nextActivation(state) {
 // returns true if the unit gets to act (waiting for commands)
 function beginActivation(state, u) {
   state.active = u.uid;
+  C.event(state, { type: 'turn', uid: u.uid, owner: u.owner, name: u.name, round: state.round });
   state.act = { uid: u.uid, moved: false, acted: false, tilesMoved: 0, extraMove: 0, startRow: u.row, startLane: u.lane };
   for (const k of ['basic', 'a1', 'a2']) if (u.cd[k] > 0) u.cd[k] -= 1;
   // expire "until X's next activation" effects
@@ -398,7 +417,8 @@ function legalOptions(state) {
       if (!a) continue;
       const ready = actionReady(state, u, slot);
       const targets = ready ? T.legalTargets(state, u, a) : [];
-      actions.push({ slot, name: a.name, ready: ready && targets.length > 0, cd: slot === 'ult' || slot === 'borrowed' ? 0 : u.cd[slot], targets });
+      actions.push({ slot, name: a.name, ready: ready && targets.length > 0, cd: slot === 'ult' || slot === 'borrowed' ? 0 : u.cd[slot], targets,
+        shape: a.shape, spread: a.spread ?? 0, area: !!a.area, row: a.row || null, heal: a.heal || 0, power: a.power || 0, anySide: !!a.anySide, noSelf: !!a.noSelf });
     }
   }
   const d = HEROES.forms[u.form];
@@ -646,7 +666,7 @@ C.api.legalTargets = (...args) => T.legalTargets(...args);
 C.api.resolveHits = (...args) => T.resolveHits(...args);
 
 module.exports = {
-  init, createMatch, setStarters, validateTeam, validateStarters, command, legalOptions, legalMoves,
+  init, createMatch, setStarters, validateTeam, teamupChoices, activeTeamups, validateStarters, command, legalOptions, legalMoves,
   getAction, actionReady, executeAction, applyEffect, entryForm, entryRole, rosterEntry, ROLES, NEGATIVE,
   _tickMarks: tickMarks, _endRound,
 };

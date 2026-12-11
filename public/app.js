@@ -49,8 +49,22 @@ const App = {
     if (team.length !== 6) return `${team.length}/6 heroes`;
     const roles = team.map((e) => this.entryRole(e));
     const miss = ROLES.filter((r) => !roles.includes(r));
-    return miss.length ? `Needs a ${miss.join(', ')}` : null;
+    if (miss.length) return `Needs a ${miss.join(', ')}`;
+    const open = this.teamupChoices(team).filter((c) => !c.chosen);
+    if (open.length) return `Choose a team-up for ${open.map((c) => this.rosterById[c.e.hero].name).join(', ')} (Team Builder)`;
+    return null;
   },
+  // every hero can run only one team-up; when both its partners are on the team the player chooses
+  teamupChoices(team) {
+    const base = (e) => this.data.forms[this.entryForm(e)].base;
+    const bases = team.map(base);
+    return team.map((e) => {
+      const options = this.data.teamups.filter((t) => t.gainer === base(e) && bases.includes(t.anchor));
+      const chosen = options.length === 1 ? options[0].id : options.some((t) => t.id === e.teamup) ? e.teamup : null;
+      return { e, options, chosen };
+    }).filter((c) => c.options.length);
+  },
+  setTeamup(hero, id) { const e = this.team.find((x) => x.hero === hero); if (e) { e.teamup = id; this.saveTeam(); this.render(); } },
   initials(name) { return name.replace(/[^A-Za-z& ]/g, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase(); },
   // opts.card: selection/dex cards — no initials, hero logo as the background layer behind the art
   portrait(ids, name, role, opts = {}) {
@@ -169,8 +183,13 @@ const App = {
           <h3>Your team</h3>
           <div class="slots">${slots}</div>
           <div class="check ${prob ? 'bad' : 'ok'}">${prob || 'Ready: 6 heroes, every role covered ✓'}</div>
-          <div class="muted" style="font-size:12px">Team-ups active with this team:</div>
-          <div class="teamups-list">${this.teamTeamups(this.team).map((t) => `<div class="teamup"><b>${t.name}</b> — ${esc(t.text)}</div>`).join('') || '<span class="muted">None yet</span>'}</div>
+          <div class="muted" style="font-size:12px">Team-ups with this team (each hero runs one):</div>
+          <div class="teamups-list">${this.teamupChoices(this.team).map((c) => {
+            const who = this.rosterById[c.e.hero].name;
+            const nameOf = (b) => (this.rosterById[b] || {}).name || b;
+            if (c.options.length === 1) { const t = c.options[0]; return `<div class="teamup"><b>${t.name}</b> <span class="muted">(${who} + ${nameOf(t.anchor)})</span> — ${esc(t.text)}</div>`; }
+            return `<div class="teamup pick ${c.chosen ? '' : 'needs'}"><div><b>${who}</b> can only use one — ${c.chosen ? 'chosen:' : '<b class="bad-text">pick one</b>'}</div>${c.options.map((t) => `<button class="tu-opt ${c.chosen === t.id ? 'on' : ''}" onclick="App.setTeamup('${c.e.hero}','${t.id}')"><b>${t.name}</b> <span class="muted">with ${nameOf(t.anchor)}</span><span class="sum">${esc(t.text)}</span></button>`).join('')}</div>`;
+          }).join('') || '<span class="muted">None yet</span>'}</div>
           <div class="row"><input id="tname" placeholder="Team name" style="flex:1"><button onclick="App.saveNamed()">Save</button></div>
           <div class="row"><button onclick="App.team=[];App.saveTeam();App.render()">Clear</button><button onclick="App.randomTeam()">Random</button><button class="primary" onclick="App.go('home')">Done</button></div>
         </div>
@@ -200,6 +219,7 @@ const App = {
     const base = ROLES.map((role) => pick(ro.filter((r) => r.role === role)));
     const rest = this.data.roster.filter((r) => !base.includes(r)).sort(() => Math.random() - 0.5).slice(0, 3);
     this.team = [...base, ...rest].map((r) => ({ hero: r.id, role: r.roles ? pick(ROLES) : undefined }));
+    for (const c of this.teamupChoices(this.team)) if (c.options.length > 1) c.e.teamup = pick(c.options).id;
     this.saveTeam(); this.render();
   },
 
@@ -214,7 +234,7 @@ const App = {
       <div><h2>${r.name}</h2>${this.roleIcons(r.roles ? 'Any' : r.role, 28)} <span class="muted">${r.roles ? 'Pick a role at team build' : r.role}</span></div></div>`
       + formIds.map((fid) => {
         const f = this.data.forms[fid];
-        const kit = ['basic', 'a1', 'a2', 'ult'].map((k) => f.kit[k] ? `<div class="ability role-${f.role}"><b>${{ basic: 'Basic', a1: 'Ability 1', a2: 'Ability 2', ult: 'Ultimate' }[k]}: ${esc(f.kit[k].name)}</b> <span class="sum">${esc(f.kit[k].summary)}</span><div>${esc(f.kit[k].text)}</div></div>` : '').join('');
+        const kit = ['basic', 'a1', 'a2', 'ult'].map((k) => f.kit[k] ? `<div class="ability role-${f.role} with-range"><div class="ab-text"><b>${{ basic: 'Basic', a1: 'Ability 1', a2: 'Ability 2', ult: 'Ultimate' }[k]}: ${esc(f.kit[k].name)}</b> <span class="sum">${esc(f.kit[k].summary)}</span><div>${esc(f.kit[k].text)}</div><div class="range-text">${esc(Range.describe(f.kit[k]))}</div></div>${Range.diagram(f.kit[k])}</div>` : '').join('');
         return `<div class="dex-detail" style="margin-top:14px">${formIds.length > 1 ? `<h3>${f.name} ${r.roles ? this.roleIcons(f.role, 20) : ''}</h3>` : ''}
           <div class="stats">${[['HP', f.hp], ['ATK', f.atk], ['DEF', f.def], ['SPD', f.spd], ['Move', f.move], ['Trait', f.trait]].map(([k, v]) => `<div class="stat"><b>${v}</b><span class="muted">${k}</span></div>`).join('')}</div>
           <div class="ability"><b>Passive: ${esc(f.passive.name)}</b><div>${esc(f.passive.text)}</div></div>${kit}</div>`;
@@ -238,9 +258,9 @@ const App = {
       <p><b>Teams.</b> Pick 6 different heroes with at least one Vanguard, Duelist and Strategist. Before the match both teams are revealed and each player secretly picks 3 starters — exactly 1 Vanguard, 1 Duelist, 1 Strategist — and places them on their 2 rows. Reserves never come in.</p>
       <p><b>Board.</b> 5 lanes × 4 rows. Your Front and Back rows are yours; no hero ever crosses the midline. Traps, zones and some walls can be placed on the enemy side.</p>
       <p><b>Turns.</b> Every round, all fielded heroes act once, fastest SPD first. On a hero's activation: Move (optional), then one Action (basic attack, Ability 1, Ability 2 or the Ultimate), then it ends.</p>
-      <p><b>Ranges.</b> L0 = same lane, L1 = its lane ±1, L2 = ±2. Melee needs the Front row and hits the enemy Front row. Reach hits either row. Line hits the first thing in a lane — a Front-row hero shields the ally behind it. Pierce hits both rows of a lane. Lob hits any tile (+ touching tiles if it has an area). Sweep hits a row across several lanes.</p>
+      <p><b>Ranges.</b> Every ability in the Herodex has a mini board showing what it can hit from the Front row of the middle lane (★). L0 = same lane, L1 = its lane ±1, L2 = ±2. Melee needs the Front row and hits the enemy Front row. Reach hits either row. Line hits the first thing in a lane — a Front-row hero shields the ally behind it. Pierce hits both rows of a lane. Lob hits any tile (+ touching tiles if it has an area). Sweep hits a row across several lanes.</p>
       <p><b>Ultimates.</b> Your team shares one bar. It fills from damage dealt, healing, damage taken, and +15% when one of your heroes is KO'd. At 100% any fielded hero can spend it. An Ultimate's direct damage to one hero is capped at 60% of that hero's max HP.</p>
-      <p><b>Team-ups.</b> A team-up is active when both partners are in your 6 — even if one sits in reserve. Its effects only apply to the partners on the field.</p>
+      <p><b>Team-ups.</b> A team-up is active when both partners are in your 6 — even if one sits in reserve. Its effects only apply to the partners on the field. Each hero can run only one of its team-ups: if both of its partners are on your team, you choose which one in the Team Builder.</p>
       <p><b>Win.</b> KO all 3 enemy starters.</p></div>`;
   },
 
@@ -314,11 +334,17 @@ const App = {
     const opt = v.options;
     const active = v.units[v.active];
     // highlight maps
-    const moveSet = new Set(); const targetSet = new Set();
+    const moveSet = new Set(); const targetSet = new Set(); let rangeMap = {}; const autoHit = new Set();
     if (opt && !this.sel) for (const m of opt.moves) moveSet.add(this.tileKey(m));
     if (opt && this.sel) {
       const a = opt.actions.find((x) => x.slot === this.sel);
-      if (a) for (const t of a.targets) for (const k of this.targetTiles(t)) targetSet.add(k);
+      if (a) {
+        rangeMap = Range.map(a, active);
+        for (const t of a.targets) for (const k of this.targetTiles(t)) targetSet.add(k);
+        // no target to pick (sweeps, every enemy, self, modes): show what it will hit straight away
+        const auto = a.targets.find((t) => t.kind === 'auto');
+        if (auto) for (const k of Range.area(a, auto, active, v)) autoHit.add(k);
+      }
     }
     const rows = [[1 - seat, 'B'], [1 - seat, 'F'], 'mid', [seat, 'F'], [seat, 'B']];
     const boardHtml = rows.map((r) => {
@@ -334,7 +360,8 @@ const App = {
         let inner = '';
         if (block) inner += `<div class="obj ${block.kind}" title="${esc(block.name)}">${this.objImage(block)}<span style="position:absolute">${block.kind === 'wall' ? '▦' : '◈'} ${esc(block.name)}</span>${block.hp != null ? `<div class="ohp">${block.hp}/${block.maxHp}${block.rounds ? ` · ${block.rounds}r` : ''}</div>` : ''}</div>`;
         if (u) inner += this.unitHtml(u, seat, v.active === u.uid);
-        const cls = ['tile', side === seat ? 'mine' : 'theirs', zones.length ? 'zone' : '', trap ? 'trap' : '', moveSet.has(key) ? 'can-move' : '', targetSet.has(key) ? 'can-target' : ''].join(' ');
+        const rc = rangeMap[key];
+        const cls = ['tile', side === seat ? 'mine' : 'theirs', zones.length ? 'zone' : '', trap ? 'trap' : '', moveSet.has(key) ? 'can-move' : '', targetSet.has(key) ? 'can-target' : '', rc ? 'in-' + rc : '', autoHit.has(key) ? 'will-hit' : '', u && v.active === u.uid ? 'acting' : ''].join(' ');
         const title = [...zones.map((z) => z.name), trap ? trap.name + (trap.hidden ? ' (hidden)' : '') : ''].filter(Boolean).join(', ');
         return `<div class="tile ${cls}" id="t${key}" title="${esc(title)}" onclick="App.tileClick(${side},'${row}',${lane})">${inner}</div>`;
       }).join('');
@@ -343,7 +370,7 @@ const App = {
     const idx = v.order.indexOf(v.active);
     const orderHtml = v.order.map((uid, i) => {
       const u = v.units[uid]; if (!u) return '';
-      return `<div class="o ${u.owner === seat ? 'me' : 'foe'} ${uid === v.active ? 'now' : ''} ${i < idx || !u.alive ? 'done' : ''}" title="${esc(u.name)}">${this.formPortrait(u.form, { sprite: true, skin: u.skin, unit: u })}</div>`;
+      return `<div class="o ${u.owner === seat ? 'me' : 'foe'} ${uid === v.active ? 'now' : ''} ${i < idx || !u.alive ? 'done' : ''}" data-uid="${uid}" title="${esc(u.name)}">${this.formPortrait(u.form, { sprite: true, skin: u.skin, unit: u })}</div>`;
     }).join('');
     const ult = (p, mine) => `<div class="ultbar ${p.ult >= 100 ? 'full' : ''}"><div class="row" style="justify-content:space-between"><b style="color:${mine ? 'var(--me)' : 'var(--foe)'}">${esc(p.name)}${p.isBot ? ' (CPU)' : ''}</b><span>${Math.floor(p.ult)}% Ultimate${p.ultFrozen ? ' · frozen' : ''}</span></div><div class="bar"><div class="fill" style="width:${Math.min(100, p.ult)}%"></div></div></div>`;
 
@@ -353,7 +380,7 @@ const App = {
     } else if (opt) {
       const d = this.data.forms[active.form];
       panel = `<div class="card actions"><h3>${esc(active.name)}'s turn</h3>
-        <div class="muted" style="margin-bottom:8px">${v.act.moved || v.act.acted ? '' : 'Move (green tiles) or '}${v.act.acted ? 'Move again or end your turn.' : 'pick an action.'}</div>
+        <div class="muted" style="margin-bottom:8px">${this.sel ? 'Red tiles are in range — pick a highlighted target (hover to see what it hits).' : v.act.acted ? 'Move again (green tiles) or end your turn.' : v.act.moved ? 'Pick an action.' : 'Click a green tile to move, or pick an action.'}</div>
         ${opt.actions.map((a) => { const k = d.kit[a.slot] || { summary: '' }; return `<button class="${this.sel === a.slot ? 'sel' : ''}" ${a.ready ? '' : 'disabled'} onclick="App.pickAction('${a.slot}')"><b>${{ basic: 'Basic', a1: 'A1', a2: 'A2', ult: 'ULT', borrowed: 'Absorbed' }[a.slot]} · ${esc(a.name)}</b>${a.cd ? ` <span class="muted">(${a.cd})</span>` : ''}<span class="sum">${esc(a.slot === 'borrowed' ? '' : k.summary)}${k.text ? ' — ' + esc(k.text) : ''}</span></button>`; }).join('')}
         ${this.sel ? this.selExtras(opt) : ''}
         ${opt.canSwitch ? `<button onclick="App.cmd({type:'switch'})">Switch form (uses Move)</button>` : ''}
@@ -367,14 +394,15 @@ const App = {
     $app.innerHTML = `<div class="battle"><div>
         <div class="hud">${ult(me, true)}<div class="card" style="padding:6px 12px"><b>Round ${v.round}</b><div class="muted">Room ${v.code}</div></div>${ult(foe, false)}</div>
         <div class="order">${orderHtml}</div>
-        <div class="board">${boardHtml}</div>
+        <div class="board-wrap"><div class="board">${boardHtml}</div><div id="fx-banner" class="fx-banner"></div><div id="fx-turn" class="fx-turn"></div></div>
+        <div class="speed muted">Animations: ${[['normal', 'Normal'], ['fast', 'Fast'], ['off', 'Instant']].map(([k, l]) => `<button data-s="${k}" class="${Playback.speed === k ? 'on' : ''}" onclick="Playback.setSpeed('${k}')">${l}</button>`).join('')}</div>
       </div>
       <div class="side">${panel}
         <div class="card"><h3>Log</h3><div class="log" id="log">${logHtml}</div></div>
         <div class="card"><h3>Your team-ups</h3><div class="teamups-list">${tuHtml(me)}</div><h3 style="margin-top:10px">Opponent's</h3><div class="teamups-list">${tuHtml(foe)}</div></div>
       </div></div>`;
     const lg = document.getElementById('log'); if (lg) lg.scrollTop = lg.scrollHeight;
-    this.playEvents(v.events || []);
+    this.wireHover();
     if (!this.shownTeamups && v.phase === 'battle') {
       this.shownTeamups = true;
       if (me.teamups.length) this.toast(`<b>Team-ups active:</b> ${me.teamups.map((t) => t.name).join(', ')}`, 4000);
@@ -386,8 +414,8 @@ const App = {
     const bpct = Math.min(100 - pct, (bonus / u.maxHp) * 100);
     const chips = u.statuses.map((s) => STATUS_LABEL[s.id] ? `<span class="chip ${STATUS_LABEL[s.id][1]}">${STATUS_LABEL[s.id][0]}${s.acts ? ' ' + s.acts : s.rounds ? ' ' + s.rounds : ''}</span>` : '').join('')
       + u.marks.map((m) => `<span class="chip mark">${m.id}</span>`).join('');
-    return `<div class="unit ${u.owner === seat ? '' : 'foe'} ${isActive ? 'active' : ''}" title="${esc(u.name)} — ${u.hp}/${u.maxHp}${bonus ? ' +' + bonus : ''}" oncontextmenu="event.preventDefault();App.heroModal('${this.baseRosterId(u)}')">
-      ${this.formPortrait(u.form, { sprite: true, skin: u.skin, unit: u })}<div class="chips">${chips}</div><div class="uname">${esc(u.name)} ${u.hp}${bonus ? `+${bonus}` : ''}</div>
+    return `<div class="unit ${u.owner === seat ? '' : 'foe'} ${isActive ? 'active' : ''}" data-uid="${u.uid}" title="${esc(u.name)} — ${u.hp}/${u.maxHp}${bonus ? ' +' + bonus : ''}" oncontextmenu="event.preventDefault();App.heroModal('${this.baseRosterId(u)}')">
+      ${this.formPortrait(u.form, { sprite: true, skin: u.skin, unit: u })}<div class="chips">${chips}</div>${isActive ? '<div class="acting-tag">ACTING</div>' : ''}<div class="uname">${esc(u.name)} ${u.hp}${bonus ? `+${bonus}` : ''}</div>
       <div class="hp"><i style="width:${pct}%"></i><b style="left:${pct}%;width:${bpct}%"></b></div></div>`;
   },
   baseRosterId(u) { return this.data.forms[u.form].base; },
@@ -401,6 +429,7 @@ const App = {
     for (const m of modes) html += `<button class="primary" onclick='App.fire(${JSON.stringify(m)})'>${esc(m.mode)}</button>`;
     if (!autos.length && !modes.length) html += '<span class="muted">Click a highlighted tile.</span>';
     html += `<button onclick="App.sel=null;App.render()">Cancel</button></div>`;
+    html += `<div class="range-box">${Range.diagram(a, { small: true })}<div class="range-text">${esc(Range.describe(a))}</div></div>`;
     return html;
   },
   targetTiles(t) {
@@ -410,6 +439,21 @@ const App = {
     if (t.kind === 'tile') return [this.tileKey(t)];
     if (t.kind === 'lane') { const side = 1 - v.units[v.active].side; return ['F', 'B'].map((row) => this.tileKey({ side, row, lane: t.lane })); }
     return [];
+  },
+  wireHover() {
+    const v = this.view; const opt = v && v.options;
+    if (!opt || !this.sel) return;
+    const a = opt.actions.find((x) => x.slot === this.sel); if (!a) return;
+    const active = v.units[v.active];
+    for (const el of document.querySelectorAll('.tile.can-target')) {
+      const key = el.id.slice(1);
+      const hits = a.targets.filter((t) => this.targetTiles(t).includes(key));
+      const pref = hits.find((t) => t.kind === 'unit') || hits.find((t) => t.kind === 'obj') || hits[0];
+      if (!pref) continue;
+      const area = Range.area(a, pref, active, v);
+      el.onmouseenter = () => area.forEach((k) => { const t = document.getElementById('t' + k); if (t) t.classList.add('will-hit'); });
+      el.onmouseleave = () => document.querySelectorAll('.tile.will-hit').forEach((t) => t.classList.remove('will-hit'));
+    }
   },
   pickAction(slot) { this.sel = this.sel === slot ? null : slot; this.render(); },
   fire(target) { const slot = this.sel; this.sel = null; this.cmd({ type: 'action', slot, target }); },
@@ -425,7 +469,16 @@ const App = {
     }
     if (opt.moves.some((m) => this.tileKey(m) === key)) this.cmd({ type: 'move', row, lane });
   },
-  cmd(c) { socket.emit('command', c); },
+  cmd(c) { if (Playback.busy) return; socket.emit('command', c); },
+  applyView(v) {
+    const prevPhase = this.view && this.view.phase;
+    this.view = v;
+    if (v.phase === 'starters' && prevPhase !== 'starters') { this.placements = []; this.starterSel = null; }
+    if (v.phase === 'battle' && prevPhase !== 'battle') this.shownTeamups = false;
+    if (!v.options) this.sel = null;
+    this.screen = 'play';
+    this.render();
+  },
   playEvents(evs) {
     for (const e of evs) {
       if ((e.type === 'damage' || e.type === 'heal') && e.uid) {
@@ -597,14 +650,6 @@ function imgErr(el) {
   if (rest.length) { el.dataset.c = rest.slice(1).join('|'); el.src = rest[0]; } else el.remove();
 }
 
-socket.on('state', (v) => {
-  const prevPhase = App.view && App.view.phase;
-  App.view = v;
-  if (v.phase === 'starters' && prevPhase !== 'starters') { App.placements = []; App.starterSel = null; }
-  if (v.phase === 'battle' && prevPhase !== 'battle') App.shownTeamups = false;
-  if (!v.options) App.sel = null;
-  App.screen = 'play';
-  App.render();
-});
+socket.on('state', (v) => Playback.push(v));
 socket.on('errorMsg', (m) => App.toast(esc(m)));
 App.init();

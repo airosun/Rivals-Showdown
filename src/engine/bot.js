@@ -106,7 +106,9 @@ function randomTeam(roster) {
   const ofRole = (r) => roster.filter((x) => x.role === r);
   const base = [pick(ofRole('Vanguard'), 1)[0], pick(ofRole('Duelist'), 1)[0], pick(ofRole('Strategist'), 1)[0]];
   const rest = pick(roster.filter((x) => !base.includes(x)), 3);
-  return [...base, ...rest].map((r) => ({ hero: r.id, role: r.roles ? ['Vanguard', 'Duelist', 'Strategist'][Math.floor(Math.random() * 3)] : undefined }));
+  const team = [...base, ...rest].map((r) => ({ hero: r.id, role: r.roles ? ['Vanguard', 'Duelist', 'Strategist'][Math.floor(Math.random() * 3)] : undefined }));
+  for (const c of require('./match').teamupChoices(team)) if (c.options.length > 1) c.entry.teamup = c.options[Math.floor(Math.random() * c.options.length)].id;
+  return team;
 }
 
 module.exports = { plan, evaluate, autoTarget, pickStarters, randomTeam, clone };
