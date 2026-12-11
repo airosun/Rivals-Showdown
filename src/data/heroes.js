@@ -12,6 +12,7 @@ for (const f of Object.values(forms)) {
   if (f.base === 'hulk') roster.push({ id: 'hulk', name: 'Hulk', role: 'Vanguard', startForm: 'hulk-hero', forms: ['hulk-hero', 'hulk-monster', 'hulk-bruce'] });
   else if (f.base === 'cloak-dagger') roster.push({ id: 'cloak-dagger', name: 'Cloak & Dagger', role: 'Strategist', startForm: 'cad-dagger', forms: ['cad-dagger', 'cad-cloak'] });
   else if (f.base === 'deadpool') roster.push({ id: 'deadpool', name: 'Deadpool', role: 'Any', roles: { Vanguard: 'deadpool-v', Duelist: 'deadpool-d', Strategist: 'deadpool-s' } });
+  else if (f.base === 'loki') roster.push({ id: 'loki', name: 'Loki', role: f.role, startForm: f.id, skins: { lady: 'Lady Loki' } });
   else roster.push({ id: f.base, name: f.name, role: f.role, startForm: f.id });
 }
 // keep roster ids equal to base ids (form ids equal base ids for normal heroes)

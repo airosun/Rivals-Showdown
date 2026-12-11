@@ -15,6 +15,9 @@ const STATUS_LABEL = {
   shieldBurn: ['Flame', 'good'],
 };
 
+// sprites swapped in while a hero has a status (file names in images/sprites)
+const STATUS_SPRITES = { darkchylde: 'darkchild', kumiho: 'kumiho form', halfDemon: 'the hood demon form', diamond: 'emma frost diamond form' };
+
 const App = {
   data: null, screen: 'home', view: null, sel: null, starterSel: null, placements: [], dexId: null, filter: 'All',
   name: localStorage.getItem('rs_name') || '',
@@ -36,6 +39,7 @@ const App = {
   // ---------- helpers ----------
   entryForm(e) { const r = this.rosterById[e.hero]; return r.roles ? r.roles[e.role || 'Duelist'] : r.startForm; },
   entryRole(e) { return this.data.forms[this.entryForm(e)].role; },
+  entryName(e) { const r = this.rosterById[e.hero]; return e.skin && r.skins && r.skins[e.skin] ? r.skins[e.skin] : this.data.forms[this.entryForm(e)].name; },
   teamProblem(team) {
     if (team.length !== 6) return `${team.length}/6 heroes`;
     const roles = team.map((e) => this.entryRole(e));
@@ -65,7 +69,10 @@ const App = {
   formPortrait(formId, opts = {}) {
     const f = this.data.forms[formId];
     const r = this.rosterById[f.base];
-    return this.portrait([f.id, f.name.toLowerCase(), f.img, f.base, r && r.name.toLowerCase()], f.name, f.role, opts);
+    const extra = [];
+    if (opts.skin && r && r.skins && r.skins[opts.skin]) extra.push(r.skins[opts.skin].toLowerCase());
+    if (opts.unit) for (const [st, file] of Object.entries(STATUS_SPRITES)) if (opts.unit.statuses.some((x) => x.id === st)) extra.unshift(file);
+    return this.portrait([...extra, f.id, f.name.toLowerCase(), f.img, f.base, r && r.name.toLowerCase()], opts.skin && r.skins ? r.skins[opts.skin] : f.name, f.role, opts);
   },
   objImage(o) {
     const name = o.type ? (this.data.deployables[o.type] || {}).image || (o.type === 'mine' ? 'arachno-mine' : o.type) : this.data.objectImages[o.name];
@@ -90,7 +97,7 @@ const App = {
     const prob = this.teamProblem(this.team);
     const teamHtml = this.team.length ? this.team.map((e) => {
       const f = this.data.forms[this.entryForm(e)];
-      return `<div style="width:64px;text-align:center;font-size:11px">${this.formPortrait(f.id)}<div>${f.name}</div></div>`;
+      return `<div style="width:64px;text-align:center;font-size:11px">${this.formPortrait(f.id, { skin: e.skin })}<div>${this.entryName(e)}</div></div>`;
     }).join('') : '<span class="muted">No team yet — build one first.</span>';
     $app.innerHTML = `
       <div class="home">
@@ -129,7 +136,9 @@ const App = {
       if (!e) return `<div class="slot muted">Empty</div>`;
       const r = this.rosterById[e.hero]; const f = this.data.forms[this.entryForm(e)];
       const roleSel = r.roles ? `<select onchange="App.setRole(${i},this.value)">${ROLES.map((x) => `<option ${x === (e.role || 'Duelist') ? 'selected' : ''}>${x}</option>`).join('')}</select>` : `<span class="role-chip role-${f.role}">${f.role}</span>`;
-      return `<div class="slot"><span class="x" onclick="App.removeHero(${i})">✕</span>${this.rosterPortrait(r)}<div><b>${r.name}</b></div>${roleSel}</div>`;
+      const skinSel = r.skins ? `<select onchange="App.setSkin(${i},this.value)"><option value="">${r.name}</option>${Object.entries(r.skins).map(([k, n]) => `<option value="${k}" ${e.skin === k ? 'selected' : ''}>${n}</option>`).join('')}</select>` : '';
+      const label = e.skin && r.skins ? r.skins[e.skin] : r.name;
+      return `<div class="slot"><span class="x" onclick="App.removeHero(${i})">✕</span>${this.formPortrait(f.id, { skin: e.skin })}<div><b>${label}</b></div>${roleSel}${skinSel}</div>`;
     }).join('');
     $app.innerHTML = `
       <div class="builder">
@@ -164,6 +173,7 @@ const App = {
   },
   removeHero(i) { this.team.splice(i, 1); this.saveTeam(); this.render(); },
   setRole(i, role) { this.team[i].role = role; this.saveTeam(); this.render(); },
+  setSkin(i, skin) { this.team[i].skin = skin || undefined; this.saveTeam(); this.render(); },
   saveNamed() {
     const name = document.getElementById('tname').value.trim() || `Team ${this.saved.length + 1}`;
     if (this.teamProblem(this.team)) return this.toast('Finish the team first.');
@@ -248,12 +258,12 @@ const App = {
     const pool = me.team.map((e) => {
       const f = this.data.forms[this.entryForm(e)];
       const cls = this.starterSel === e.hero ? 'sel' : placedHero(e.hero) ? 'placed' : '';
-      return `<div class="hero-card role-${f.role} ${cls}" onclick="App.starterPick('${e.hero}')">${this.formPortrait(f.id)}<div class="name">${f.name}</div><span class="role-chip role-${f.role}">${f.role}</span></div>`;
+      return `<div class="hero-card role-${f.role} ${cls}" onclick="App.starterPick('${e.hero}')">${this.formPortrait(f.id, { skin: e.skin })}<div class="name">${this.entryName(e)}</div><span class="role-chip role-${f.role}">${f.role}</span></div>`;
     }).join('');
-    const foePool = foe.team.map((e) => { const f = this.data.forms[this.entryForm(e)]; return `<div class="hero-card role-${f.role}" oncontextmenu="event.preventDefault();App.heroModal('${e.hero}')">${this.formPortrait(f.id)}<div class="name">${f.name}</div></div>`; }).join('');
+    const foePool = foe.team.map((e) => { const f = this.data.forms[this.entryForm(e)]; return `<div class="hero-card role-${f.role}" oncontextmenu="event.preventDefault();App.heroModal('${e.hero}')">${this.formPortrait(f.id, { skin: e.skin })}<div class="name">${this.entryName(e)}</div></div>`; }).join('');
     const grid = ['F', 'B'].map((row) => [0, 1, 2, 3, 4].map((lane) => {
       const p = this.placements.find((x) => x.row === row && x.lane === lane);
-      const inner = p ? (() => { const e = me.team.find((x) => x.hero === p.hero); const f = this.data.forms[this.entryForm(e)]; return `<div class="unit">${this.formPortrait(f.id)}<div class="uname">${f.name}</div></div>`; })() : `<span class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px">${row === 'F' ? 'Front' : 'Back'}</span>`;
+      const inner = p ? (() => { const e = me.team.find((x) => x.hero === p.hero); const f = this.data.forms[this.entryForm(e)]; return `<div class="unit">${this.formPortrait(f.id, { skin: e.skin })}<div class="uname">${this.entryName(e)}</div></div>`; })() : `<span class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px">${row === 'F' ? 'Front' : 'Back'}</span>`;
       return `<div class="tile mine ${this.starterSel ? 'can-move' : ''}" onclick="App.starterPlace('${row}',${lane})">${inner}</div>`;
     }).join('')).join('');
     const roles = this.placements.map((p) => this.entryRole(me.team.find((e) => e.hero === p.hero)));
@@ -318,7 +328,7 @@ const App = {
     const idx = v.order.indexOf(v.active);
     const orderHtml = v.order.map((uid, i) => {
       const u = v.units[uid]; if (!u) return '';
-      return `<div class="o ${u.owner === seat ? 'me' : 'foe'} ${uid === v.active ? 'now' : ''} ${i < idx || !u.alive ? 'done' : ''}" title="${esc(u.name)}">${this.formPortrait(u.form, { sprite: true })}</div>`;
+      return `<div class="o ${u.owner === seat ? 'me' : 'foe'} ${uid === v.active ? 'now' : ''} ${i < idx || !u.alive ? 'done' : ''}" title="${esc(u.name)}">${this.formPortrait(u.form, { sprite: true, skin: u.skin, unit: u })}</div>`;
     }).join('');
     const ult = (p, mine) => `<div class="ultbar ${p.ult >= 100 ? 'full' : ''}"><div class="row" style="justify-content:space-between"><b style="color:${mine ? 'var(--me)' : 'var(--foe)'}">${esc(p.name)}${p.isBot ? ' (CPU)' : ''}</b><span>${Math.floor(p.ult)}% Ultimate${p.ultFrozen ? ' · frozen' : ''}</span></div><div class="bar"><div class="fill" style="width:${Math.min(100, p.ult)}%"></div></div></div>`;
 
@@ -362,7 +372,7 @@ const App = {
     const chips = u.statuses.map((s) => STATUS_LABEL[s.id] ? `<span class="chip ${STATUS_LABEL[s.id][1]}">${STATUS_LABEL[s.id][0]}${s.acts ? ' ' + s.acts : s.rounds ? ' ' + s.rounds : ''}</span>` : '').join('')
       + u.marks.map((m) => `<span class="chip mark">${m.id}</span>`).join('');
     return `<div class="unit ${u.owner === seat ? '' : 'foe'} ${isActive ? 'active' : ''}" title="${esc(u.name)} — ${u.hp}/${u.maxHp}${bonus ? ' +' + bonus : ''}" oncontextmenu="event.preventDefault();App.heroModal('${this.baseRosterId(u)}')">
-      ${this.formPortrait(u.form, { sprite: true })}<div class="chips">${chips}</div><div class="uname">${esc(u.name)} ${u.hp}${bonus ? `+${bonus}` : ''}</div>
+      ${this.formPortrait(u.form, { sprite: true, skin: u.skin, unit: u })}<div class="chips">${chips}</div><div class="uname">${esc(u.name)} ${u.hp}${bonus ? `+${bonus}` : ''}</div>
       <div class="hp"><i style="width:${pct}%"></i><b style="left:${pct}%;width:${bpct}%"></b></div></div>`;
   },
   baseRosterId(u) { return this.data.forms[u.form].base; },

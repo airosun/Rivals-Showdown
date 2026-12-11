@@ -64,12 +64,16 @@ If a hero has no sprite yet, the battle board falls back to their card art, then
 - `winter soldier.webp`
 - `wolverine.webp`
 
-## Optional form sprites
+## Forms, transformations and skins
 
-These override the hero sprite while that form is on the board. If missing, the hero sprite is used.
-
-- `hero hulk.webp`
-- `monster hulk.webp`
-- `bruce banner.webp`
-- `dagger.webp`
-- `cloak.webp`
+| File | Shown when |
+| --- | --- |
+| `hulk.webp` | Hero Hulk |
+| `bruce banner.webp` | Hulk is in Bruce Banner form |
+| `monster hulk.webp` | Hulk is in Monster Hulk form |
+| `dagger.webp` / `cloak.webp` | Cloak & Dagger in that form (`cloak & dagger.webp` is the fallback) |
+| `darkchild.webp` | Magik during Darkchylde |
+| `kumiho form.webp` | White Fox during Kumiho Unleashed |
+| `the hood demon form.webp` | The Hood in Half-Demon State |
+| `emma frost diamond form.webp` | Emma Frost in Diamond Form |
+| `lady loki.webp` | Loki picked with the Lady Loki skin in the Team Builder |

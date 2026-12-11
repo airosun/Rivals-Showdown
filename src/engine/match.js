@@ -81,8 +81,9 @@ function makeUnit(state, owner, entry, pl) {
   const form = entryForm(entry);
   const d = HEROES.forms[form];
   const uid = `u${state.nextId++}`;
+  const skin = entry.skin && (rosterEntry(entry.hero).skins || {})[entry.skin] ? entry.skin : null;
   return {
-    uid, owner, side: owner, base: d.base, form, name: d.name, role: d.role,
+    uid, owner, side: owner, base: d.base, form, skin, name: skin ? rosterEntry(entry.hero).skins[skin] : d.name, role: d.role,
     maxHp: d.hp, hp: d.hp, row: pl.row, lane: pl.lane,
     cd: { basic: 0, a1: 0, a2: 0 }, statuses: [], bonus: [], alive: true,
     flags: {}, counters: {}, teamups: [], anchorRoles: [], marks: [],
