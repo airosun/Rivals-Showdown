@@ -232,6 +232,7 @@ function applyHpLoss(state, src, target, dmg, opts) {
   let left = dmg;
   for (const b of target.bonus) {
     const take = Math.min(b.amount, left);
+    target.counters.absorbed = (target.counters.absorbed || 0) + take;
     b.amount -= take; left -= take;
     if (left <= 0) break;
   }
@@ -259,6 +260,8 @@ function applyHpLoss(state, src, target, dmg, opts) {
 function damageObject(state, src, obj, dmg) {
   if (obj.hp == null) return 0;
   obj.hp -= dmg;
+  const owner = state.units[obj.ownerUid];
+  if (owner) owner.counters.absorbed = (owner.counters.absorbed || 0) + Math.min(dmg, dmg + obj.hp);
   event(state, { type: 'damage', objId: obj.id, amount: dmg });
   if (obj.hp <= 0) removeObject(state, obj, 'destroyed');
   return dmg;
@@ -366,8 +369,8 @@ function handleKO(state, src, u, opts = {}) {
     u.flags.heartUsed = true;
     u.bonus = [];
     removeStatus(u, 'formTimer');
-    setForm(state, u, 'hulk-bruce', 200);
-    u.cd.a2 = 2;
+    setForm(state, u, 'hulk-bruce', formDef('hulk-bruce').hp);
+    u.flags.bruceRound = state.round;
     log(state, `Hulk is knocked back down to Bruce Banner!`);
     return;
   }

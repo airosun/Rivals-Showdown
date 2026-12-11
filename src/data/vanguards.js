@@ -134,18 +134,18 @@ module.exports = [
     },
   }),
   form({
-    id: 'hulk-bruce', base: 'hulk', name: 'Bruce Banner', role: 'Vanguard', hp: 200, atk: 75, def: 5, spd: 60, trait: 'Standard', img: 'hulk',
-    passive: { name: 'Gamma Heart', text: 'Starts as Hero Hulk. The first time Hero Hulk would be KO\'d, he becomes Bruce Banner at 200 HP instead.' },
+    id: 'hulk-bruce', base: 'hulk', name: 'Bruce Banner', role: 'Vanguard', hp: 120, atk: 75, def: 5, spd: 60, trait: 'Standard', img: 'hulk',
+    passive: { name: 'Gamma Heart', text: 'Starts as Hero Hulk. The first time Hero Hulk would be KO\'d, he becomes Bruce Banner at 120 HP instead. Bruce must survive 3 rounds before he can Hulk Out.' },
     kit: {
       basic: B('Gamma Ray Gun', 'line', 0, 60),
       a1: ab('Gamma Grenade', 'lob', 1, 70, 2, { effects: [S('slow', 1)], d: 'Slows the target' }),
-      a2: ab('Hulk Out', 'self', 0, 0, 3, { d: 'turns back into Hero Hulk at 350 HP (first usable on Bruce\'s 2nd activation)',
+      a2: ab('Hulk Out', 'self', 0, 0, 0, { requires: ({ state, unit }) => state.round - (unit.flags.bruceRound || 0) >= 3, d: 'turns back into Hero Hulk at 350 HP; only after Bruce survives 3 rounds',
         custom: (ctx, api) => { api.setForm(ctx.state, ctx.unit, 'hulk-hero', 350); api.log(ctx.state, 'Bruce Banner hulks out!'); } }),
     },
   }),
   form({
     id: 'hulk-hero', base: 'hulk', name: 'Hero Hulk', role: 'Vanguard', hp: 700, atk: 100, def: 35, spd: 75, trait: 'Mobile', img: 'hulk',
-    passive: { name: 'Gamma Heart', text: 'The first time Hero Hulk would be KO\'d, he becomes Bruce Banner at 200 HP instead.' },
+    passive: { name: 'Gamma Heart', text: 'The first time Hero Hulk would be KO\'d, he becomes Bruce Banner at 120 HP instead. Bruce must survive 3 rounds before he can Hulk Out.' },
     kit: {
       basic: B('Heavy Blow', 'melee', 0, 70),
       a1: ab('Indestructible Guard', 'self', 0, 0, 3, { d: 'Hulk and touching allies gain 80 Bonus HP until his next activation; +5% Ultimate charge',
@@ -184,8 +184,14 @@ module.exports = [
       } },
     kit: {
       basic: B('Iron Volley', 'line', 0, 60),
-      a1: ab('Metallic Curtain', 'ownTile', 1, 0, 3, { d: 'barrier (150 HP, 2 rounds) on an own-side tile that blocks enemy Line attacks', custom: (ctx, api) => H.wall(ctx, api, { hp: 150, rounds: 2, name: 'Metallic Curtain', curtain: true }) }),
-      a2: ab('Metal Bulwark', 'ally', 2, 0, 2, { allyEffects: [bonus(120, { untilNext: true })], d: '120 Bonus HP until Magneto\'s next activation' }),
+      a1: ab('Metallic Curtain', 'ownTile', 1, 0, 3, { d: 'barrier (150 HP, 2 rounds) on an own-side tile that blocks enemy Line attacks; it fires down its lane for 60 when placed',
+        custom: (ctx, api) => {
+          H.wall(ctx, api, { hp: 150, rounds: 2, name: 'Metallic Curtain', curtain: true });
+          const f = H.T.firstInLane(ctx.state, ctx.unit, ctx.target.lane);
+          if (f) { const t = f.kind === 'unit' ? ctx.state.units[f.uid] : ctx.state.objects.find((o) => o.id === f.id); if (t) api.dealDamage(ctx.state, ctx.unit, t, 60, {}); }
+        } }),
+      a2: ab('Mag-Cannon', 'lob', 'all', 90, 2, { area: true, edgePower: 45, d: '90 center / 45 touching; +1 Power for every 2 damage his barriers and Bonus HP absorbed since his last Mag-Cannon (max +50)',
+        pre: (ctx) => { const add = Math.min(50, Math.floor((ctx.unit.counters.absorbed || 0) / 2)); ctx.action.power += add; ctx.action.edgePower += Math.round(add / 2); ctx.unit.counters.absorbed = 0; } }),
       ult: ab('Meteor M', 'lob', 'all', 130, 0, { area: true, edgePower: 70, d: '130 center / 70 touching' }),
     },
   }),
