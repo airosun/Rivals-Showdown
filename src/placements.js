@@ -40,7 +40,8 @@ function clean(input) {
   for (const [k, v] of Object.entries(input)) {
     if (typeof k !== 'string' || k.length > 200 || !v || typeof v !== 'object') continue;
     const num = (x, lo, hi, d) => (Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : d);
-    out[k] = { x: num(v.x, 0, 100, 50), y: num(v.y, 0, 100, 50), zoom: num(v.zoom, 0.5, 4, 1) };
+    // x/y: offset as % of the frame; zoom: 1 = whole image fits the frame
+    out[k] = { x: num(v.x, -150, 150, 0), y: num(v.y, -150, 150, 0), zoom: num(v.zoom, 0.1, 5, 1) };
   }
   return out;
 }

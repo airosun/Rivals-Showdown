@@ -441,10 +441,10 @@ const App = {
 let PLACEMENTS = {};
 function imgKey(el) { try { return decodeURIComponent(new URL(el.src).pathname.replace(/^\/images\//, '')); } catch { return ''; } }
 function applyPlacement(el, p) {
-  if (!p) { el.style.objectPosition = ''; el.style.transform = ''; el.style.transformOrigin = ''; return; }
-  el.style.objectPosition = `${p.x}% ${p.y}%`;
-  el.style.transformOrigin = `${p.x}% ${p.y}%`;
-  el.style.transform = p.zoom && p.zoom !== 1 ? `scale(${p.zoom})` : '';
+  if (!p) { el.style.objectFit = ''; el.style.objectPosition = ''; el.style.transform = ''; el.style.transformOrigin = ''; return; }
+  // whole image fits the frame at zoom 1; offsets are % of the frame
+  el.style.objectFit = 'contain'; el.style.objectPosition = '50% 50%'; el.style.transformOrigin = '50% 50%';
+  el.style.transform = `translate(${p.x}%, ${p.y}%) scale(${p.zoom})`;
 }
 function imgLoad(el) {
   const key = imgKey(el); el.dataset.key = key;
@@ -461,8 +461,9 @@ const Studio = {
       const formIds = r.roles ? ROLES.map((x) => r.roles[x]) : r.forms || [r.startForm];
       if (this.kind === 'card') {
         const f = App.data.forms[formIds[0]];
-        out.push({ label: r.name, ids: App.cardIds(f, r), folders: ['heroes'], logo: [r.id, r.name.toLowerCase()] });
-        if (r.skins) for (const [k, n] of Object.entries(r.skins)) out.push({ label: n, ids: App.cardIds(f, r, k), folders: ['heroes'], logo: [r.id, r.name.toLowerCase()] });
+        const role = r.roles ? 'Any' : f.role;
+        out.push({ label: r.name, role, ids: App.cardIds(f, r), folders: ['heroes'], logo: [r.id, r.name.toLowerCase()] });
+        if (r.skins) for (const [k, n] of Object.entries(r.skins)) out.push({ label: n, role, ids: App.cardIds(f, r, k), folders: ['heroes'], logo: [r.id, r.name.toLowerCase()] });
       } else {
         const seen = new Set();
         for (const fid of formIds) {
@@ -492,7 +493,7 @@ const Studio = {
       <div class="row"><h2 style="margin:0;flex:1">Image Studio</h2>
         ${this.unlocked ? '<span class="check ok">Unlocked</span>' : `<input id="spw" type="password" placeholder="Studio password" value="${esc(this.pw)}"><button onclick="Studio.unlock()">Unlock</button>`}
         <button class="primary" ${this.unlocked && this.dirty ? '' : 'disabled'} onclick="Studio.save()">Save placements</button></div>
-      <div class="muted">Drag an image to move it, scroll (or use the slider) to zoom. Changes preview right away; they only reach other players once saved.
+      <div class="muted">The whole image is shown; the faded part falls outside the frame and won't appear in game. Drag to move it, scroll (or use the slider) to zoom in or out. Changes preview right away; they only reach other players once saved.
         ${this.status && !this.status.persistent ? '<br><b style="color:var(--due)">Saves currently go to a file that resets when the server redeploys — connect a database to keep them.</b>' : ''}</div>
       <div class="row">
         <div class="filters" style="margin:0">${[['card', 'Card art (selection & Herodex)'], ['sprite', 'Battle sprites']].map(([k, l]) => `<button class="${this.kind === k ? 'on' : ''}" onclick="Studio.kind='${k}';Studio.render()">${l}</button>`).join('')}</div>
@@ -500,14 +501,18 @@ const Studio = {
       </div>
       <div class="studio-grid">${vs.map((v, i) => `
         <div class="studio-item" id="si${i}">
-          <div class="studio-frame ${this.kind}" style="width:${size}px;height:${size}px" onmousedown="Studio.dragStart(event,${i})" onwheel="Studio.wheel(event,${i})" ontouchstart="Studio.dragStart(event,${i})">
-            ${this.kind === 'card' ? `<div class="portrait card-art" style="height:100%">${this.logoTag(v)}${this.imgTag(v, i)}</div>` : `<div class="portrait" style="height:100%">${this.imgTag(v, i)}</div>`}
+          <div class="studio-stage" style="width:${size * 1.8}px;height:${size * 1.8}px" onmousedown="Studio.dragStart(event,${i})" onwheel="Studio.wheel(event,${i})" ontouchstart="Studio.dragStart(event,${i})">
+            <div class="studio-ghost" style="left:${size * 0.4}px;top:${size * 0.4}px;width:${size}px;height:${size}px"><img class="art" id="sg${i}" alt="" draggable="false"></div>
+            <div class="studio-frame sf-${this.kind}" style="left:${size * 0.4}px;top:${size * 0.4}px;width:${size}px;height:${size}px">
+            ${this.kind === 'card' ? `<div class="portrait card-art role-${v.role}" style="height:100%">${this.logoTag(v)}${this.imgTag(v, i)}</div>` : `<div class="portrait" style="height:100%">${this.imgTag(v, i)}</div>`}
+            </div>
           </div>
           <div class="studio-ctrl"><b>${esc(v.label)}</b><div class="muted studio-file" id="sf${i}">no image found</div>
-            <label>X <input type="range" min="0" max="100" step="1" id="sx${i}" oninput="Studio.set(${i},'x',this.value)"></label>
-            <label>Y <input type="range" min="0" max="100" step="1" id="sy${i}" oninput="Studio.set(${i},'y',this.value)"></label>
-            <label>Zoom <input type="range" min="0.5" max="3" step="0.05" id="sz${i}" oninput="Studio.set(${i},'zoom',this.value)"></label>
-            <button onclick="Studio.reset(${i})">Reset</button></div>
+            <label>X <input type="range" min="-100" max="100" step="1" id="sx${i}" oninput="Studio.set(${i},'x',this.value)"></label>
+            <label>Y <input type="range" min="-100" max="100" step="1" id="sy${i}" oninput="Studio.set(${i},'y',this.value)"></label>
+            <label>Zoom <input type="range" min="0.1" max="4" step="0.01" id="sz${i}" oninput="Studio.set(${i},'zoom',this.value)"></label>
+            <div class="row" style="gap:4px"><button onclick="Studio.fit(${i},'contain')">Fit whole</button><button onclick="Studio.fit(${i},'cover')">Fill frame</button><button onclick="Studio.reset(${i})">Reset</button></div>
+</div>
         </div>`).join('')}</div></div>`;
   },
   logoTag(v) {
@@ -515,41 +520,55 @@ const Studio = {
     return `<img class="logo-bg" alt="" src="${c[0]}" data-c="${c.slice(1).join('|')}" onerror="imgErr(this)">`;
   },
   el(i) { return document.querySelector(`img[data-studio="${i}"]`); },
-  loaded(el, key) {
-    const i = el.dataset.studio;
-    const f = document.getElementById('sf' + i); if (f) f.textContent = key;
-    const p = PLACEMENTS[key] || { x: 50, y: 50, zoom: 1 };
+  coverZoom(el) {
+    const nw = el.naturalWidth, nh = el.naturalHeight, fw = el.clientWidth || 1, fh = el.clientHeight || 1;
+    if (!nw || !nh) return 1;
+    const r = nw / nh, f = fw / fh;
+    return +Math.max(r / f, f / r).toFixed(3);
+  },
+  // default (unsaved) look = how the game shows it today: filling the frame, centred
+  view(el, key) { return PLACEMENTS[key] || { x: 0, y: 0, zoom: this.coverZoom(el) }; },
+  apply(i, p) {
+    const el = this.el(i), g = document.getElementById('sg' + i);
+    if (el) applyPlacement(el, p); if (g) applyPlacement(g, p);
     const set = (id, v) => { const x = document.getElementById(id + i); if (x) x.value = v; };
     set('sx', p.x); set('sy', p.y); set('sz', p.zoom);
   },
-  cur(i) { const el = this.el(i); if (!el || !el.dataset.key) return null; return { el, key: el.dataset.key, p: { x: 50, y: 50, zoom: 1, ...(PLACEMENTS[el.dataset.key] || {}) } }; },
-  set(i, k, v) {
-    const c = this.cur(i); if (!c) return;
-    c.p[k] = +v; PLACEMENTS[c.key] = c.p; applyPlacement(c.el, c.p); this.markDirty();
+  loaded(el, key) {
+    const i = el.dataset.studio;
+    const f = document.getElementById('sf' + i); if (f) f.textContent = key;
+    const g = document.getElementById('sg' + i); if (g && g.src !== el.src) g.src = el.src;
+    this.apply(i, this.view(el, key));
   },
-  reset(i) { const c = this.cur(i); if (!c) return; delete PLACEMENTS[c.key]; applyPlacement(c.el, null); this.loaded(c.el, c.key); this.markDirty(); },
-  markDirty() { if (!this.dirty) { this.dirty = true; const b = document.querySelector('.studio-grid') && document.querySelector('button.primary[onclick="Studio.save()"]'); if (b && this.unlocked) b.disabled = false; } },
+  cur(i) { const el = this.el(i); if (!el || !el.dataset.key) return null; return { el, key: el.dataset.key, p: { ...this.view(el, el.dataset.key) } }; },
+  commit(i, c) {
+    c.p.x = Math.round(Math.min(150, Math.max(-150, c.p.x)));
+    c.p.y = Math.round(Math.min(150, Math.max(-150, c.p.y)));
+    c.p.zoom = +Math.min(5, Math.max(0.1, c.p.zoom)).toFixed(3);
+    PLACEMENTS[c.key] = c.p; this.apply(i, c.p); this.markDirty();
+  },
+  set(i, k, v) { const c = this.cur(i); if (!c) return; c.p[k] = +v; this.commit(i, c); },
+  fit(i, mode) { const c = this.cur(i); if (!c) return; c.p = { x: 0, y: 0, zoom: mode === 'cover' ? this.coverZoom(c.el) : 1 }; this.commit(i, c); },
+  reset(i) { const c = this.cur(i); if (!c) return; delete PLACEMENTS[c.key]; this.apply(i, this.view(c.el, c.key)); this.markDirty(); },
+  markDirty() { this.dirty = true; const b = document.querySelector('button.primary[onclick="Studio.save()"]'); if (b && this.unlocked) b.disabled = false; },
   wheel(ev, i) {
     ev.preventDefault();
     const c = this.cur(i); if (!c) return;
-    c.p.zoom = Math.min(3, Math.max(0.5, +(c.p.zoom - Math.sign(ev.deltaY) * 0.05).toFixed(2)));
-    PLACEMENTS[c.key] = c.p; applyPlacement(c.el, c.p); this.loaded(c.el, c.key); this.markDirty();
+    c.p.zoom *= ev.deltaY < 0 ? 1.06 : 1 / 1.06; this.commit(i, c);
   },
   dragStart(ev, i) {
     const c = this.cur(i); if (!c) return;
     ev.preventDefault();
     const pt = (e) => (e.touches ? e.touches[0] : e);
     const start = pt(ev); const sx = start.clientX, sy = start.clientY; const p0 = { ...c.p };
-    const box = ev.currentTarget.getBoundingClientRect();
+    const fw = c.el.clientWidth || 1, fh = c.el.clientHeight || 1;
     const move = (e) => {
       const q = pt(e);
-      // dragging right shows more of the left side, so object-position moves the opposite way
-      c.p.x = Math.min(100, Math.max(0, p0.x - ((q.clientX - sx) / box.width) * 100 / c.p.zoom));
-      c.p.y = Math.min(100, Math.max(0, p0.y - ((q.clientY - sy) / box.height) * 100 / c.p.zoom));
-      c.p.x = Math.round(c.p.x); c.p.y = Math.round(c.p.y);
-      PLACEMENTS[c.key] = c.p; applyPlacement(c.el, c.p); this.loaded(c.el, c.key);
+      c.p.x = p0.x + ((q.clientX - sx) / fw) * 100;
+      c.p.y = p0.y + ((q.clientY - sy) / fh) * 100;
+      this.commit(i, c);
     };
-    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up); this.markDirty(); };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up); };
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
     window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', up);
   },
