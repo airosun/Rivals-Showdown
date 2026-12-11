@@ -11,10 +11,21 @@ function lineImmune(state, u, attacker) {
   return C.foldHook(state, u, 'isLineImmune', false, { state, unit: u, attacker });
 }
 
+// Row range: how many rows an attack reaches, counted from the attacker's row
+// (Front→Front = 1, Back→Back = 5). Line and Pierce reach 4 unless the action sets `rows`;
+// everything else (melee, reach, lob, sweeps…) is not limited by distance.
+const DEFAULT_ROWS = { line: 4, pierce: 4 };
+function rowRange(action) { return (action && (action.rows ?? DEFAULT_ROWS[action.shape])) || 99; }
+function inRowRange(unit, action, row) {
+  if (!unit || !unit.row || !action) return true;
+  return C.rowDistance(unit.row, row) <= rowRange(action);
+}
+
 // first thing a Line attack hits in a lane on the enemy side (or null)
-function firstInLane(state, unit, lane) {
+function firstInLane(state, unit, lane, action) {
   const side = enemySide(unit);
-  for (const row of ['F', 'B']) {
+  for (const row of C.ROWS) {
+    if (!inRowRange(unit, action, row)) break;
     const t = { side, row, lane };
     const u = C.unitAt(state, t);
     if (u && !u.soul) {
@@ -74,12 +85,12 @@ function legalTargets(state, unit, action) {
     }
     case 'reach': {
       const tiles = [];
-      for (const lane of lanesAround(unit.lane, sp)) for (const row of ['F', 'B']) tiles.push({ side, row, lane });
+      for (const lane of lanesAround(unit.lane, sp)) for (const row of C.ROWS) tiles.push({ side, row, lane });
       list = enemyThingsOnTiles(state, unit, tiles).map(strip);
       break;
     }
     case 'line': {
-      for (const lane of lanesAround(unit.lane, sp)) { const f = firstInLane(state, unit, lane); if (f) list.push(f); }
+      for (const lane of lanesAround(unit.lane, sp)) { const f = firstInLane(state, unit, lane, action); if (f) list.push(f); }
       if (action.heal) {
         for (const a of C.alliesOf(state, unit.owner)) if (a.uid !== unit.uid && C.inSpread(a.lane, unit.lane, sp)) list.push({ kind: 'unit', uid: a.uid, ally: true });
       }
@@ -91,7 +102,7 @@ function legalTargets(state, unit, action) {
     }
     case 'pierce': {
       for (const lane of lanesAround(unit.lane, sp)) {
-        const tiles = [{ side, row: 'F', lane }, { side, row: 'B', lane }];
+        const tiles = C.ROWS.filter((row) => inRowRange(unit, action, row)).map((row) => ({ side, row, lane }));
         if (enemyThingsOnTiles(state, unit, tiles).length) list.push({ kind: 'lane', lane });
       }
       break;
@@ -161,7 +172,7 @@ function resolveHits(state, unit, action, target) {
       break;
     }
     case 'pierce': {
-      const tiles = [{ side, row: 'F', lane: target.lane }, { side, row: 'B', lane: target.lane }];
+      const tiles = C.ROWS.filter((row) => inRowRange(unit, action, row)).map((row) => ({ side, row, lane: target.lane }));
       enemyThingsOnTiles(state, unit, tiles).forEach((d) => addEnemy(d));
       res.lane = target.lane;
       break;
@@ -186,7 +197,7 @@ function resolveHits(state, unit, action, target) {
     }
     case 'lanes': {
       const lanes = lanesAround(unit.lane, sp);
-      const rows = action.row ? [action.row] : ['F', 'B'];
+      const rows = action.row ? [action.row] : C.ROWS;
       const tiles = [];
       for (const lane of lanes) for (const row of rows) tiles.push({ side, row, lane });
       enemyThingsOnTiles(state, unit, tiles).forEach((d) => addEnemy(d, d.tile && d.tile.lane !== unit.lane));
@@ -208,4 +219,4 @@ function resolveHits(state, unit, action, target) {
   return res;
 }
 
-module.exports = { legalTargets, resolveHits, firstInLane, enemySide, lanesAround, targetable };
+module.exports = { legalTargets, resolveHits, firstInLane, enemySide, lanesAround, targetable, rowRange, inRowRange, DEFAULT_ROWS };

@@ -44,7 +44,7 @@ function zone(state, api, unit, tiles, opts) {
 function emptyOwnTiles(state, api, unit) {
   return api.tilesOfSide(unit.side).filter((t) => !api.occupied(state, t));
 }
-function lanesTiles(side, center, spread, rows = ['F', 'B']) {
+function lanesTiles(side, center, spread, rows = ['F', 'M', 'B']) {
   const out = [];
   for (let lane = 0; lane < 5; lane++) if (Math.abs(lane - center) <= spread) for (const row of rows) out.push({ side, row, lane });
   return out;

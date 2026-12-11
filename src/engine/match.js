@@ -70,7 +70,7 @@ function createMatch({ players, seed }) {
   return state;
 }
 
-// placements: [{hero, row:'F'|'B', lane:0-4}]
+// placements: [{hero, row:'F'|'M'|'B', lane:0-4}]
 function validateStarters(state, owner, placements) {
   const p = state.players[owner];
   if (!Array.isArray(placements) || placements.length !== 3) return 'Pick exactly 3 starters.';
@@ -79,7 +79,7 @@ function validateStarters(state, owner, placements) {
   for (const pl of placements) {
     const entry = p.team.find((e) => e.hero === pl.hero);
     if (!entry) return 'Starters must come from your team.';
-    if (!['F', 'B'].includes(pl.row) || !(pl.lane >= 0 && pl.lane < C.LANES)) return 'Bad tile.';
+    if (!C.ROWS.includes(pl.row) || !(pl.lane >= 0 && pl.lane < C.LANES)) return 'Bad tile.';
     const key = pl.row + pl.lane;
     if (seen.has(key)) return 'One hero per tile.';
     seen.add(key);
@@ -418,7 +418,7 @@ function legalOptions(state) {
       const ready = actionReady(state, u, slot);
       const targets = ready ? T.legalTargets(state, u, a) : [];
       actions.push({ slot, name: a.name, ready: ready && targets.length > 0, cd: slot === 'ult' || slot === 'borrowed' ? 0 : u.cd[slot], targets,
-        shape: a.shape, spread: a.spread ?? 0, area: !!a.area, row: a.row || null, heal: a.heal || 0, power: a.power || 0, anySide: !!a.anySide, noSelf: !!a.noSelf });
+        shape: a.shape, spread: a.spread ?? 0, area: !!a.area, row: a.row || null, heal: a.heal || 0, power: a.power || 0, anySide: !!a.anySide, noSelf: !!a.noSelf, rows: T.rowRange(a) });
     }
   }
   const d = HEROES.forms[u.form];

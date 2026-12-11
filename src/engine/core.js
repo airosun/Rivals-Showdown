@@ -3,7 +3,14 @@
 // src/data and is looked up by id, so a match state can be cloned or sent to clients.
 
 const LANES = 5;
-const ROWS = ['F', 'B'];
+// 3 rows per side, Front (by the midline) to Back. DEPTH = distance from the midline.
+const ROWS = ['F', 'M', 'B'];
+const DEPTH = { F: 1, M: 2, B: 3 };
+const ROW_NAME = { F: 'Front', M: 'Middle', B: 'Back' };
+const rowBehind = (r) => ROWS[ROWS.indexOf(r) + 1] || null;
+const rowAhead = (r) => ROWS[ROWS.indexOf(r) - 1] || null;
+// rows between two heroes on opposite sides: Front vs Front = 1, Back vs Back = 5
+const rowDistance = (a, b) => DEPTH[a] + DEPTH[b] - 1;
 const ULT_CAP_PCT = 0.6;
 // Global tuning: multiplies all formula damage. Raise to shorten matches, lower to lengthen them.
 const TUNING = { damageMult: Number(process.env.DAMAGE_MULT || 1.6) };
@@ -33,14 +40,16 @@ function log(state, text, extra) {
 function event(state, ev) { state.events.push(ev); }
 
 // ---------- geometry ----------
-const otherRow = (r) => (r === 'F' ? 'B' : 'F');
+// the neighbouring row in the same lane: the one behind, or in front when already at the back
+const otherRow = (r) => rowBehind(r) || rowAhead(r);
 function tilesOfSide(side) {
   const out = [];
   for (const row of ROWS) for (let lane = 0; lane < LANES; lane++) out.push({ side, row, lane });
   return out;
 }
 function touching(t) {
-  const out = [{ side: t.side, row: otherRow(t.row), lane: t.lane }];
+  const out = [];
+  for (const r of [rowAhead(t.row), rowBehind(t.row)]) if (r) out.push({ side: t.side, row: r, lane: t.lane });
   if (t.lane > 0) out.push({ side: t.side, row: t.row, lane: t.lane - 1 });
   if (t.lane < LANES - 1) out.push({ side: t.side, row: t.row, lane: t.lane + 1 });
   return out;
@@ -98,8 +107,8 @@ function addStatus(state, u, id, opts = {}) {
   const s = { id, ...opts };
   u.statuses.push(s);
   if (id === 'charm') {
-    const front = { side: u.side, row: 'F', lane: u.lane };
-    if (u.row === 'B' && !occupied(state, front)) moveUnit(state, u, front, { forced: true });
+    const ahead = rowAhead(u.row) && { side: u.side, row: rowAhead(u.row), lane: u.lane };
+    if (ahead && !occupied(state, ahead)) moveUnit(state, u, ahead, { forced: true });
   }
   return s;
 }
@@ -335,8 +344,8 @@ function triggerTraps(state, u) {
 }
 function push(state, src, target, opts = {}) {
   if (!target.uid || !target.alive) return;
-  if (target.row === 'B') { dealDamage(state, src, target, 40, { kind: 'slam' }); return; }
-  const back = { side: target.side, row: 'B', lane: target.lane };
+  if (!rowBehind(target.row)) { dealDamage(state, src, target, 40, { kind: 'slam' }); return; }
+  const back = { side: target.side, row: rowBehind(target.row), lane: target.lane };
   if (formDef(target.form).trait === 'Heavy' || hasStatus(target, 'unstoppable')) return;
   if (occupied(state, back)) { dealDamage(state, src, target, 40, { kind: 'slam' }); return; }
   moveUnit(state, target, back, { forced: true });
@@ -344,7 +353,7 @@ function push(state, src, target, opts = {}) {
 function pull(state, src, target) {
   if (!target.uid || !target.alive || target.row === 'F') return;
   if (formDef(target.form).trait === 'Heavy' || hasStatus(target, 'unstoppable')) return;
-  const front = { side: target.side, row: 'F', lane: target.lane };
+  const front = { side: target.side, row: rowAhead(target.row), lane: target.lane };
   if (!occupied(state, front)) moveUnit(state, target, front, { forced: true });
 }
 
@@ -422,7 +431,7 @@ function reviveUnit(state, u, pct) {
 }
 
 const api = {
-  LANES, ROWS, rand, pick, log, event, touching, tilesOfSide, sameTile, inSpread, otherRow,
+  LANES, ROWS, DEPTH, ROW_NAME, rowBehind, rowAhead, rowDistance, rand, pick, log, event, touching, tilesOfSide, sameTile, inSpread, otherRow,
   living, unitAt, blockerAt, occupied, alliesOf, enemiesOf, player, formDef,
   getStatus, hasStatus, addStatus, removeStatus, addBonus, bonusTotal, stats,
   computeDamage, dealDamage, healUnit, spawnObject, removeObject, objectsOf,

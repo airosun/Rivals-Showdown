@@ -90,7 +90,7 @@ module.exports = [
   form({
     id: 'doctor-strange', base: 'doctor-strange', name: 'Doctor Strange', role: 'Vanguard', hp: 650, atk: 95, def: 45, spd: 55, trait: 'Standard',
     passive: { name: 'Mystic Vigil', text: 'The Back-row ally directly behind Strange takes −15% damage.',
-      hooks: { allyIncomingPower: (c) => (c.source.row === 'F' && c.target.row === 'B' && c.target.lane === c.source.lane ? c.value * 0.85 : c.value) } },
+      hooks: { allyIncomingPower: (c) => (c.source.row === 'F' && c.target.row !== 'F' && c.target.lane === c.source.lane ? c.value * 0.85 : c.value) } },
     kit: {
       basic: B('Daggers of Denak', 'line', 0, 60),
       a1: ab('Shield of the Seraphim', 'ally', 1, 0, 2, { allyEffects: [bonus(150, { untilNext: true })], d: '150-HP barrier on Strange or an adjacent ally until his next activation' }),
@@ -298,7 +298,7 @@ module.exports = [
       basic: B('Dark Predation', 'melee', 0, 70),
       a1: ab('Venom Swing', 'reach', 1, 90, 3, { self: [bonus(60, { rounds: 2 })], d: 'Venom gains 60 Bonus HP' }),
       a2: ab('Cellular Corrosion', 'sweep', 1, 70, 3, { effects: [S('slow', 1)], d: 'Slows everything hit and pulls a Back-row enemy in his lane forward',
-        custom: (ctx, api) => { const b = api.unitAt(ctx.state, { side: 1 - ctx.unit.side, row: 'B', lane: ctx.unit.lane }); if (b && b.owner !== ctx.unit.owner) api.pull(ctx.state, ctx.unit, b); } }),
+        custom: (ctx, api) => { const b = ['B', 'M'].map((row) => api.unitAt(ctx.state, { side: 1 - ctx.unit.side, row, lane: ctx.unit.lane })).find((x) => x && x.owner !== ctx.unit.owner); if (b) api.pull(ctx.state, ctx.unit, b); } }),
       ult: ab('Feast of the Abyss', 'lob', 'all', 120, 0, { area: true, d: 'Venom gains Bonus HP equal to damage dealt (max 200)',
         custom: (ctx, api) => api.addBonus(ctx.state, ctx.unit, Math.min(200, H.dealt(ctx)), { rounds: 2 }) }),
     },

@@ -3,6 +3,12 @@
 // Mirrors src/engine/targeting.js — geometry only, no game state.
 const Range = {
   LANES: 5,
+  ROWS: ['F', 'M', 'B'],
+  DEPTH: { F: 1, M: 2, B: 3 },
+  DEFAULT_ROWS: { line: 4, pierce: 4 },
+  rowRange(a) { return a.rows || this.DEFAULT_ROWS[a.shape] || 99; },
+  dist(from, to) { return this.DEPTH[from] + this.DEPTH[to] - 1; },
+  _cache: [],
   inSpread(lane, center, spread) { return spread === 'all' || Math.abs(lane - center) <= (spread || 0); },
   lanesText(spread) {
     if (spread === 'all') return 'any lane';
@@ -17,7 +23,8 @@ const Range = {
     return `its lane and up to ${spread} lanes either side`;
   },
   touching(t) {
-    const out = [{ side: t.side, row: t.row === 'F' ? 'B' : 'F', lane: t.lane }];
+    const i = this.ROWS.indexOf(t.row);
+    const out = [this.ROWS[i - 1], this.ROWS[i + 1]].filter(Boolean).map((row) => ({ side: t.side, row, lane: t.lane }));
     if (t.lane > 0) out.push({ side: t.side, row: t.row, lane: t.lane - 1 });
     if (t.lane < this.LANES - 1) out.push({ side: t.side, row: t.row, lane: t.lane + 1 });
     return out;
@@ -25,14 +32,24 @@ const Range = {
   key(t) { return `${t.side}${t.row}${t.lane}`; },
 
   // One sentence on who/what the action can hit.
+  reachText(a) {
+    const R = this.rowRange(a);
+    if (R >= 5) return ' Range R5: reaches every enemy row from anywhere.';
+    const names = { F: 'Front', M: 'Middle', B: 'Back' };
+    const parts = this.ROWS.map((from) => {
+      const rows = this.ROWS.filter((to) => this.dist(from, to) <= R);
+      return `from your ${names[from]} row: ${rows.length === 3 ? 'all 3 rows' : rows.length ? rows.map((x) => names[x]).join(' + ') : 'nothing'}`;
+    });
+    return ` Range R${R} — ${parts.join('; ')}.`;
+  },
   describe(a) {
     const sp = a.spread ?? 0;
     const area = a.area ? ' It also hits every tile touching the target (the row behind/in front and the lanes either side) at edge power.' : '';
     switch (a.shape) {
       case 'melee': return `Melee: must stand in your Front row. Hits one enemy in the enemy Front row, in ${this.lanesText(sp)}.`;
-      case 'reach': return `Reach: hits one enemy in either enemy row (Front or Back), in ${this.lanesText(sp)}.`;
-      case 'line': return `Line: fires down ${this.lanesText(sp)} and hits the first enemy in that lane — the Front row, or the Back row if the Front tile is empty. A Front-row hero shields the one behind it.${a.heal ? ' Can instead heal an ally in range.' : ''}`;
-      case 'pierce': return `Pierce: pick one lane (${this.lanesText(sp)}) and hit every enemy in it, Front and Back.`;
+      case 'reach': return `Reach: hits one enemy in any enemy row (Front, Middle or Back), in ${this.lanesText(sp)}, from anywhere.`;
+      case 'line': return `Line: fires down ${this.lanesText(sp)} and hits the first enemy in that lane — heroes shield the allies behind them.${this.reachText(a)}${a.heal ? ' Can instead heal an ally in range.' : ''}`;
+      case 'pierce': return `Pierce: pick one lane (${this.lanesText(sp)}) and hit every enemy in it that's within range.${this.reachText(a)}`;
       case 'lob': return `Lob: arcs over blockers onto any enemy tile in ${this.lanesText(sp)}.${a.heal || a.anySide ? ' Can also target your own side.' : ''}${area}`;
       case 'sweep': return `Sweep: hits every enemy in the enemy ${a.row === 'B' ? 'Back' : 'Front'} row across ${this.lanesTextAll(sp)}. No target to pick.`;
       case 'lanes': return `Lanes: hits every enemy in ${a.row ? (a.row === 'B' ? 'the Back row of ' : 'the Front row of ') : 'both rows of '}${this.lanesTextAll(sp)}. No target to pick.`;
@@ -58,21 +75,23 @@ const Range = {
     const foe = 1 - unit.side, me = unit.side;
     const put = (side, row, lane, cls) => { const k = this.key({ side, row, lane }); if (!out[k] || cls === 'rng') out[k] = cls; };
     const each = (side, rows, cls, spread = sp) => { for (let l = 0; l < this.LANES; l++) if (this.inSpread(l, unit.lane, spread)) for (const r of rows) put(side, r, l, cls); };
+    const ALL = this.ROWS;
+    const inR = ALL.filter((r) => this.dist(unit.row, r) <= this.rowRange(a)); // enemy rows within row range
     switch (a.shape) {
       case 'melee': if (unit.row === 'F') each(foe, ['F'], 'rng'); break;
-      case 'reach': each(foe, ['F', 'B'], 'rng'); break;
-      case 'line': each(foe, ['B'], 'rng2'); each(foe, ['F'], 'rng'); if (a.heal) each(me, ['F', 'B'], 'ally'); break;
-      case 'pierce': each(foe, ['F', 'B'], 'rng'); break;
-      case 'lob': each(foe, ['F', 'B'], 'rng'); if (a.heal || a.anySide) each(me, ['F', 'B'], 'ally'); break;
+      case 'reach': each(foe, ALL, 'rng'); break;
+      case 'line': each(foe, inR.slice(1), 'rng2'); each(foe, inR.slice(0, 1), 'rng'); if (a.heal) each(me, ALL, 'ally'); break;
+      case 'pierce': each(foe, inR, 'rng'); break;
+      case 'lob': each(foe, ALL, 'rng'); if (a.heal || a.anySide) each(me, ALL, 'ally'); break;
       case 'sweep': each(foe, [a.row || 'F'], 'aoe'); break;
-      case 'lanes': each(foe, a.row ? [a.row] : ['F', 'B'], 'aoe'); break;
-      case 'every': each(foe, ['F', 'B'], 'aoe', sp ?? 'all'); break;
-      case 'enemy': each(foe, ['F', 'B'], 'rng', 'all'); break;
-      case 'allies': each(me, ['F', 'B'], 'ally', 'all'); break;
-      case 'ally': each(me, ['F', 'B'], 'ally'); break;
-      case 'ownTile': each(me, ['F', 'B'], 'place'); break;
-      case 'enemyTile': each(foe, ['F', 'B'], 'place'); break;
-      case 'anyTile': each(me, ['F', 'B'], 'place'); each(foe, ['F', 'B'], 'place'); break;
+      case 'lanes': each(foe, a.row ? [a.row] : ALL, 'aoe'); break;
+      case 'every': each(foe, ALL, 'aoe', sp ?? 'all'); break;
+      case 'enemy': each(foe, ALL, 'rng', 'all'); break;
+      case 'allies': each(me, ALL, 'ally', 'all'); break;
+      case 'ally': each(me, ALL, 'ally'); break;
+      case 'ownTile': each(me, ALL, 'place'); break;
+      case 'enemyTile': each(foe, ALL, 'place'); break;
+      case 'anyTile': each(me, ALL, 'place'); each(foe, ALL, 'place'); break;
       default: break;
     }
     if (a.shape === 'self' || a.shape === 'allies' || (a.shape === 'ally' && !a.noSelf)) out[this.key(unit)] = a.shape === 'self' ? 'self' : 'ally';
@@ -88,7 +107,7 @@ const Range = {
       if (t.kind === 'tile') return { side: t.side, row: t.row, lane: t.lane };
       return null;
     };
-    if (target.kind === 'lane') return ['F', 'B'].map((row) => this.key({ side: foe, row, lane: target.lane }));
+    if (target.kind === 'lane') return this.ROWS.filter((row) => a.shape !== 'pierce' || this.dist(unit.row, row) <= this.rowRange(a)).map((row) => this.key({ side: foe, row, lane: target.lane }));
     if (target.kind === 'auto' || target.kind === 'mode') return Object.entries(this.map(a, unit)).filter(([, c]) => c !== 'rng2').map(([k]) => k);
     const t = tileOf(target); if (!t) return [];
     const keys = [this.key(t)];
@@ -99,11 +118,12 @@ const Range = {
   // Mini board: enemy rows on top, your rows below, the hero at your Front row, middle lane.
   diagram(a, opts = {}) {
     const me = 0, foe = 1;
-    const unit = { side: me, row: a.shape === 'melee' || !opts.back ? 'F' : 'B', lane: 2 };
+    const from = a.shape === 'melee' ? 'F' : opts.from || 'F';
+    const unit = { side: me, row: from, lane: 2 };
     const m = this.map(a, unit);
     let ex = null; const splash = new Set();
     if (a.area && a.shape === 'lob') { ex = this.key({ side: foe, row: 'F', lane: 2 }); for (const n of this.touching({ side: foe, row: 'F', lane: 2 })) splash.add(this.key(n)); }
-    const rows = [[foe, 'B'], [foe, 'F'], 'mid', [me, 'F'], [me, 'B']];
+    const rows = [[foe, 'B'], [foe, 'M'], [foe, 'F'], 'mid', [me, 'F'], [me, 'M'], [me, 'B']];
     const cells = rows.map((r) => {
       if (r === 'mid') return '<i class="rd-mid"></i>';
       const [side, row] = r;
@@ -117,7 +137,7 @@ const Range = {
     const used = new Set(Object.values(m));
     const legend = [
       used.has('rng') && `<span><i class="rd-t rd-rng"></i>${a.shape === 'pierce' ? 'pick a lane' : a.shape === 'lob' || a.shape.endsWith('Tile') ? 'pick a tile' : 'can target'}</span>`,
-      used.has('rng2') && '<span><i class="rd-t rd-rng2"></i>only if Front is empty</span>',
+      used.has('rng2') && '<span><i class="rd-t rd-rng2"></i>only if nothing is in front</span>',
       used.has('aoe') && '<span><i class="rd-t rd-aoe"></i>all hit</span>',
       ex && '<span><i class="rd-t rd-splash"></i>also hit (◎ = target)</span>',
       used.has('ally') && '<span><i class="rd-t rd-ally"></i>ally</span>',
@@ -125,6 +145,17 @@ const Range = {
       '<span>★ this hero</span>',
     ].filter(Boolean).join('');
     if (a.shape === 'mode' || a.shape === 'anyUnit') return `<div class="rd ${opts.small ? 'small' : ''}"><div class="rd-legend">${esc(this.describe(a))}</div></div>`;
-    return `<div class="rd ${opts.small ? 'small' : ''}"><div class="rd-grid">${cells}</div>${opts.noLegend ? '' : `<div class="rd-legend">${legend}</div>`}</div>`;
+    // where range depends on your row, let the viewer move the ★ between rows
+    const rowDep = ['line', 'pierce'].includes(a.shape) && this.rowRange(a) < 5;
+    let toggle = '';
+    if (rowDep) {
+      const id = this._cache.push({ a, opts }) - 1;
+      toggle = `<div class="rd-from">From: ${['F', 'M', 'B'].map((r) => `<button class="${r === from ? 'on' : ''}" onclick="Range.swap(this,${id},'${r}')">${{ F: 'Front', M: 'Mid', B: 'Back' }[r]}</button>`).join('')}</div>`;
+    }
+    return `<div class="rd ${opts.small ? 'small' : ''}">${toggle}<div class="rd-grid">${cells}</div>${opts.noLegend ? '' : `<div class="rd-legend">${legend}</div>`}</div>`;
+  },
+  swap(btn, id, row) {
+    const c = this._cache[id]; if (!c) return;
+    const box = btn.closest('.rd'); if (box) box.outerHTML = this.diagram(c.a, { ...c.opts, from: row });
   },
 };

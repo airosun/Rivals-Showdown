@@ -79,14 +79,14 @@ module.exports = [
   }),
   form({
     id: 'cyclops', base: 'cyclops', name: 'Cyclops', role: 'Duelist', hp: 275, atk: 120, def: 10, spd: 65, trait: 'Standard',
-    passive: { name: 'Ricochet', text: 'When his Line attack is stopped by a Front-row enemy or a wall, 50% of it bounces to the Back-row enemy behind.',
+    passive: { name: 'Ricochet', text: 'When his Line attack is stopped by an enemy with another enemy behind it, 50% of it bounces to the enemy directly behind.',
       hooks: { afterAction: (ctx, api) => {
         if (ctx.action.shape !== 'line') return;
         for (const r of ctx.results) {
           if (!r.dealt || !r.target) continue;
           const t = r.target;
-          if (t.row !== 'F') continue;
-          const behind = api.unitAt(ctx.state, { side: t.side, row: 'B', lane: t.lane });
+          if (!t.uid || !api.rowBehind(t.row)) continue;
+          const behind = api.unitAt(ctx.state, { side: t.side, row: api.rowBehind(t.row), lane: t.lane });
           if (behind && behind.owner !== ctx.unit.owner) api.dealDamage(ctx.state, ctx.unit, behind, Math.round(r.dealt * 0.5), { fixed: true, kind: 'ricochet' });
         }
       } } },
@@ -148,7 +148,7 @@ module.exports = [
         modifyAction: actionStatusMod('piercer', () => ({ name: 'Monster-Piercer', shape: 'pierce', power: 110, effects: [] })),
       } },
     kit: {
-      basic: B('Double-Barrel Blaster', 'line', 0, 70, { effects: [{ t: 'bonusIf', when: (h) => h.target.row === 'B', bonus: -20 }], d: '70 vs a Front-row target, 50 vs a Back-row target' }),
+      basic: B('Double-Barrel Blaster', 'line', 0, 70, { effects: [{ t: 'bonusIf', when: (h) => h.target.row && h.target.row !== 'F', bonus: -20 }], d: '70 vs a Front-row target, 50 vs a target further back' }),
       a1: ab('Smoky Snare', 'enemyTile', 2, 0, 3, { noTrapStack: true, d: 'hidden trap: 70 damage + Root when an enemy steps on it',
         custom: (ctx, api) => H.trap(ctx.state, api, ctx.unit, ctx.target, { type: 'snare', name: 'Smoky Snare', power: 70, statuses: [{ id: 'root', acts: 1 }], hidden: true }) }),
       a2: ab('Helix Advance', 'self', 0, 0, 3, { self: [S('piercer')], d: 'move 1 tile; her next basic becomes Monster-Piercer (Pierce, 110)', custom: (ctx) => { if (ctx.state.act) ctx.state.act.extraMove = 1; } }),

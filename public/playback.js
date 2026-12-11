@@ -110,7 +110,7 @@ const Playback = {
     const dest = this.tileEl({ side: e.side, row: e.row, lane: e.lane });
     if (u) { u.row = e.row; u.lane = e.lane; }
     if (!el || !dest) return;
-    if (!e.forced && u) this.logLine(`${u.name} moves to the ${e.row === 'F' ? 'Front' : 'Back'} row, lane ${e.lane + 1}.`);
+    if (!e.forced && u) this.logLine(`${u.name} moves to the ${ROW_NAME[e.row]} row, lane ${e.lane + 1}.`);
     const b = this.banner();
     if (!e.forced && u && b) { b.className = 'fx-banner show'; b.textContent = `${u.name} moves`; }
     const r1 = el.getBoundingClientRect();

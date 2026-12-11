@@ -96,8 +96,8 @@ function pickStarters(state, owner) {
   const lanes = [1, 2, 3].sort(() => Math.random() - 0.5);
   return [
     { hero: pickOne(byRole.Vanguard).hero, row: 'F', lane: lanes[0] },
-    { hero: pickOne(byRole.Duelist).hero, row: Math.random() < 0.5 ? 'F' : 'B', lane: lanes[1] },
-    { hero: pickOne(byRole.Strategist).hero, row: 'B', lane: lanes[2] },
+    { hero: pickOne(byRole.Duelist).hero, row: Math.random() < 0.5 ? 'F' : 'M', lane: lanes[1] },
+    { hero: pickOne(byRole.Strategist).hero, row: Math.random() < 0.7 ? 'B' : 'M', lane: lanes[2] },
   ];
 }
 

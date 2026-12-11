@@ -2,6 +2,7 @@
 const socket = io();
 const $app = document.getElementById('app');
 const ROLES = ['Vanguard', 'Duelist', 'Strategist'];
+const ROW_NAME = { F: 'Front', M: 'Middle', B: 'Back' };
 const EXT = ['png', 'webp', 'jpg'];
 const STATUS_LABEL = {
   stun: ['Stun', 'bad'], root: ['Root', 'bad'], slow: ['Slow', 'bad'], haste: ['Haste', 'good'], burn: ['Burn', 'bad'], bleed: ['Bleed', 'bad'],
@@ -256,9 +257,11 @@ const App = {
     $app.innerHTML = `<div class="card" style="max-width:820px">
       <h2>How to play</h2>
       <p><b>Teams.</b> Pick 6 different heroes with at least one Vanguard, Duelist and Strategist. Before the match both teams are revealed and each player secretly picks 3 starters — exactly 1 Vanguard, 1 Duelist, 1 Strategist — and places them on their 2 rows. Reserves never come in.</p>
-      <p><b>Board.</b> 5 lanes × 4 rows. Your Front and Back rows are yours; no hero ever crosses the midline. Traps, zones and some walls can be placed on the enemy side.</p>
+      <p><b>Board.</b> 5 lanes × 6 rows. Your Front, Middle and Back rows are yours; no hero ever crosses the midline. Traps, zones and some walls can be placed on the enemy side.</p>
       <p><b>Turns.</b> Every round, all fielded heroes act once, fastest SPD first. On a hero's activation: Move (optional), then one Action (basic attack, Ability 1, Ability 2 or the Ultimate), then it ends.</p>
-      <p><b>Ranges.</b> Every ability in the Herodex has a mini board showing what it can hit from the Front row of the middle lane (★). L0 = same lane, L1 = its lane ±1, L2 = ±2. Melee needs the Front row and hits the enemy Front row. Reach hits either row. Line hits the first thing in a lane — a Front-row hero shields the ally behind it. Pierce hits both rows of a lane. Lob hits any tile (+ touching tiles if it has an area). Sweep hits a row across several lanes.</p>
+      <p><b>Lanes.</b> L0 = same lane, L1 = its lane ±1, L2 = ±2.</p>
+      <p><b>Row distance.</b> Each side has Front, Middle and Back rows. Distance counts rows across the midline: your Front to their Front is 1, your Back to their Back is 5. Line and Pierce attacks reach <b>R4</b> unless listed otherwise (snipers reach R5), so standing in the Back row keeps you out of most Lines from their Back row — but your own Lines can't reach their Back row from there either.</p>
+      <p><b>Shapes.</b> Melee needs your Front row and hits the enemy Front row. Reach hits any enemy row from anywhere. Line hits the first thing in a lane — a hero shields the allies behind it. Pierce hits every row of a lane within its range. Lob hits any tile (+ touching tiles if it has an area). Sweep hits a row across several lanes. Every ability in the Herodex has a mini board showing what it can hit; the ★ hero can be moved between rows to see how range changes.</p>
       <p><b>Ultimates.</b> Your team shares one bar. It fills from damage dealt, healing, damage taken, and +15% when one of your heroes is KO'd. At 100% any fielded hero can spend it. An Ultimate's direct damage to one hero is capped at 60% of that hero's max HP.</p>
       <p><b>Team-ups.</b> A team-up is active when both partners are in your 6 — even if one sits in reserve. Its effects only apply to the partners on the field. Each hero can run only one of its team-ups: if both of its partners are on your team, you choose which one in the Team Builder.</p>
       <p><b>Win.</b> KO all 3 enemy starters.</p></div>`;
@@ -296,9 +299,9 @@ const App = {
       return `<div class="hero-card role-${f.role} ${cls}" onclick="App.starterPick('${e.hero}')">${this.cardPortrait(f.id, e.skin)}<div class="name">${this.entryName(e)}</div>${this.roleIcons(f.role)}</div>`;
     }).join('');
     const foePool = foe.team.map((e) => { const f = this.data.forms[this.entryForm(e)]; return `<div class="hero-card role-${f.role}" oncontextmenu="event.preventDefault();App.heroModal('${e.hero}')">${this.cardPortrait(f.id, e.skin)}<div class="name">${this.entryName(e)}</div></div>`; }).join('');
-    const grid = ['F', 'B'].map((row) => [0, 1, 2, 3, 4].map((lane) => {
+    const grid = ['F', 'M', 'B'].map((row) => [0, 1, 2, 3, 4].map((lane) => {
       const p = this.placements.find((x) => x.row === row && x.lane === lane);
-      const inner = p ? (() => { const e = me.team.find((x) => x.hero === p.hero); const f = this.data.forms[this.entryForm(e)]; return `<div class="unit">${this.cardPortrait(f.id, e.skin)}<div class="uname">${this.entryName(e)}</div></div>`; })() : `<span class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px">${row === 'F' ? 'Front' : 'Back'}</span>`;
+      const inner = p ? (() => { const e = me.team.find((x) => x.hero === p.hero); const f = this.data.forms[this.entryForm(e)]; return `<div class="unit">${this.cardPortrait(f.id, e.skin)}<div class="uname">${this.entryName(e)}</div></div>`; })() : `<span class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px">${ROW_NAME[row]}</span>`;
       return `<div class="tile mine ${this.starterSel ? 'can-move' : ''}" onclick="App.starterPlace('${row}',${lane})">${inner}</div>`;
     }).join('')).join('');
     const roles = this.placements.map((p) => this.entryRole(me.team.find((e) => e.hero === p.hero)));
@@ -346,7 +349,7 @@ const App = {
         if (auto) for (const k of Range.area(a, auto, active, v)) autoHit.add(k);
       }
     }
-    const rows = [[1 - seat, 'B'], [1 - seat, 'F'], 'mid', [seat, 'F'], [seat, 'B']];
+    const rows = [[1 - seat, 'B'], [1 - seat, 'M'], [1 - seat, 'F'], 'mid', [seat, 'F'], [seat, 'M'], [seat, 'B']];
     const boardHtml = rows.map((r) => {
       if (r === 'mid') return '<div class="midline"></div>';
       const [side, row] = r;
@@ -429,7 +432,8 @@ const App = {
     for (const m of modes) html += `<button class="primary" onclick='App.fire(${JSON.stringify(m)})'>${esc(m.mode)}</button>`;
     if (!autos.length && !modes.length) html += '<span class="muted">Click a highlighted tile.</span>';
     html += `<button onclick="App.sel=null;App.render()">Cancel</button></div>`;
-    html += `<div class="range-box">${Range.diagram(a, { small: true })}<div class="range-text">${esc(Range.describe(a))}</div></div>`;
+    const me = this.view.units[this.view.active];
+    html += `<div class="range-box"><div class="range-text">${esc(Range.describe(a))}</div>${Range.diagram(a, { small: true, from: me ? me.row : 'F' })}</div>`;
     return html;
   },
   targetTiles(t) {
@@ -437,7 +441,7 @@ const App = {
     if (t.kind === 'unit') { const u = v.units[t.uid]; return u ? [this.tileKey(u)] : []; }
     if (t.kind === 'obj') { const o = v.objects.find((x) => x.id === t.id); return o ? [this.tileKey(o)] : []; }
     if (t.kind === 'tile') return [this.tileKey(t)];
-    if (t.kind === 'lane') { const side = 1 - v.units[v.active].side; return ['F', 'B'].map((row) => this.tileKey({ side, row, lane: t.lane })); }
+    if (t.kind === 'lane') { const a = v.units[v.active]; const act = v.options && v.options.actions.find((x) => x.slot === this.sel); return act ? Range.area(act, t, a, v) : ['F', 'M', 'B'].map((row) => this.tileKey({ side: 1 - a.side, row, lane: t.lane })); }
     return [];
   },
   wireHover() {

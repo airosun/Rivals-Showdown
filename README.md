@@ -1,7 +1,9 @@
 # Rivals Showdown
 
 A 1v1 online team tactics battler built on the Marvel Rivals roster (fan project).
-Build a team of 6, field 1 Vanguard + 1 Duelist + 1 Strategist on a 5-lane board, and wipe out the enemy squad.
+Build a team of 6, field 1 Vanguard + 1 Duelist + 1 Strategist on a 5-lane × 6-row board (Front, Middle, Back rows per side), and wipe out the enemy squad.
+
+**Row range:** distance across the midline is Front→Front 1 up to Back→Back 5. Line and Pierce attacks reach R4 by default (set `rows` on an action to change it; Hawkeye, Black Widow and Hela's Lines reach R5). Melee needs the Front row; Reach, Lob, sweeps and "every enemy" ignore distance.
 
 ## Run it
 

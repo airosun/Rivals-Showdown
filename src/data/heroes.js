@@ -2,6 +2,9 @@
 const T = require('../engine/targeting');
 const forms = {};
 for (const f of [...require('./vanguards'), ...require('./duelists'), ...require('./strategists')]) forms[f.id] = f;
+// Snipers: their Line/Pierce attacks reach the whole board (5 rows, Back row to Back row).
+const SNIPERS = ['black-widow', 'hawkeye', 'hela'];
+for (const f of Object.values(forms)) if (SNIPERS.includes(f.base)) for (const a of Object.values(f.kit)) if (a && ['line', 'pierce'].includes(a.shape) && a.rows == null) a.rows = 5;
 
 // Selectable heroes. Image files are looked up by `id` (see public/images/README.md).
 const roster = [];
@@ -31,7 +34,7 @@ const deployables = {
       const mines = state.objects.filter((o) => o.type === 'mine' && o.ownerUid === obj.ownerUid);
       if (mines.length >= 2) return;
       const side = 1 - obj.side;
-      for (const row of ['F', 'B']) {
+      for (const row of api.ROWS) {
         const t = { side, row, lane: obj.lane };
         if (api.occupied(state, t) || state.objects.some((o) => o.kind === 'trap' && api.sameTile(o, t))) continue;
         api.spawnObject(state, { kind: 'trap', type: 'mine', name: 'Arachno-Mine', side, row, lane: obj.lane, owner: obj.owner, ownerUid: obj.ownerUid, power: 50, statuses: [{ id: 'slow', rounds: 2 }], hidden: false, atk: obj.atk });
@@ -56,7 +59,7 @@ const deployables = {
     name: 'Black Berserker', image: 'black-berserker',
     roundEnd: ({ state, obj }, api) => {
       const side = 1 - obj.side;
-      const t = api.unitAt(state, { side, row: 'F', lane: obj.lane }) || api.unitAt(state, { side, row: 'B', lane: obj.lane });
+      const t = api.ROWS.map((row) => api.unitAt(state, { side, row, lane: obj.lane })).find(Boolean);
       if (t && t.owner !== obj.owner && !t.soul) api.dealDamage(state, ownerOrProxy(state, obj), t, 30, { kind: 'turret' });
     },
   },

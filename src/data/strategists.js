@@ -106,7 +106,7 @@ module.exports = [
   form({
     id: 'jeff', base: 'jeff', name: 'Jeff the Land Shark', role: 'Strategist', hp: 250, atk: 75, def: 10, spd: 65, trait: 'Standard',
     passive: { name: 'Hide and Seek', text: 'While in the Back row with an ally directly in front of him, Jeff can\'t be hit by Line attacks.',
-      hooks: { isLineImmune: (c, api) => { if (c.unit.row !== 'B') return c.value; const f = api.unitAt(c.state, { side: c.unit.side, row: 'F', lane: c.unit.lane }); return f && f.owner === c.unit.owner ? true : c.value; } } },
+      hooks: { isLineImmune: (c, api) => { if (!api.rowAhead(c.unit.row)) return c.value; const f = api.unitAt(c.state, { side: c.unit.side, row: api.rowAhead(c.unit.row), lane: c.unit.lane }); return f && f.owner === c.unit.owner ? true : c.value; } } },
     kit: {
       basic: B('Joyful Splash', 'line', 1, 40, { heal: 60, d: 'heals an ally 60 or damages an enemy 40' }),
       a1: ab('Aqua Burst', 'lob', 'all', 60, 2, { area: true, effects: [S('slow', 1)], d: 'Slows everything hit' }),
