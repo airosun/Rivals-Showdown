@@ -25,7 +25,7 @@ On Render: a **Web Service** with build command `npm install` and start command 
 | `public/images/logos/` | Optional hero logos, same file names; shown on hero cards in the Team Builder and Herodex. |
 | `public/images/deployables/` | Optional images for walls, traps and deployables (`spider-nest.png`, `ironwood-wall.png`, …). |
 
-Each folder has a README listing every file name the game looks for. The deployables folder ships with draft art; replace any file to use your own. `.png`, `.webp` and `.jpg` all work. Anything missing falls back to a coloured initials badge or a labelled tile.
+File names can be the hero id (`black-panther.png`) or the hero's name in lowercase (`black panther.webp`). Each folder has a README listing every file name the game looks for. The deployables folder ships with draft art; replace any file to use your own. `.png`, `.webp` and `.jpg` all work. Anything missing falls back to a coloured initials badge or a labelled tile.
 
 ## Where things live
 

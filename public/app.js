@@ -44,9 +44,12 @@ const App = {
   },
   initials(name) { return name.replace(/[^A-Za-z& ]/g, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase(); },
   portrait(ids, name, role, opts = {}) {
+    // file names can be ids (black-panther) or display names (black panther); spaces and & are URL-encoded
+    const enc = (id) => encodeURIComponent(id);
     const cands = [];
-    for (const id of [...new Set(ids)]) for (const x of EXT) cands.push(`/images/heroes/${id}.${x}`);
-    const logo = opts.logo ? [...new Set([opts.logo])].flatMap((id) => EXT.map((x) => `/images/logos/${id}.${x}`)) : [];
+    for (const id of [...new Set(ids.filter(Boolean))]) for (const x of EXT) cands.push(`/images/heroes/${enc(id)}.${x}`);
+    const logoIds = opts.logo ? [...new Set([].concat(opts.logo).filter(Boolean))] : [];
+    const logo = logoIds.flatMap((id) => EXT.map((x) => `/images/logos/${enc(id)}.${x}`));
     return `<div class="portrait fallback role-${role}"><span class="initials">${this.initials(name)}</span>`
       + `<img class="art" alt="" src="${cands[0]}" data-c="${cands.slice(1).join('|')}" onerror="imgErr(this)">`
       + (logo.length ? `<img class="logo" alt="" src="${logo[0]}" data-c="${logo.slice(1).join('|')}" onerror="imgErr(this)">` : '')
@@ -54,9 +57,14 @@ const App = {
   },
   rosterPortrait(r, opts) {
     const f = this.data.forms[r.roles ? r.roles.Duelist : r.startForm];
-    return this.portrait([r.id, f.img], r.name, r.roles ? 'Any' : r.role, { logo: r.id, ...opts });
+    const nm = r.name.toLowerCase();
+    return this.portrait([r.id, nm, f.img, f.name.toLowerCase()], r.name, r.roles ? 'Any' : r.role, { logo: [r.id, nm], ...opts });
   },
-  formPortrait(formId) { const f = this.data.forms[formId]; return this.portrait([f.id, f.img, f.base], f.name, f.role); },
+  formPortrait(formId) {
+    const f = this.data.forms[formId];
+    const r = this.rosterById[f.base];
+    return this.portrait([f.id, f.name.toLowerCase(), f.img, f.base, r && r.name.toLowerCase()], f.name, f.role);
+  },
   objImage(o) {
     const name = o.type ? (this.data.deployables[o.type] || {}).image || (o.type === 'mine' ? 'arachno-mine' : o.type) : this.data.objectImages[o.name];
     if (!name) return '';
