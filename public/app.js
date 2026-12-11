@@ -47,23 +47,32 @@ const App = {
     return miss.length ? `Needs a ${miss.join(', ')}` : null;
   },
   initials(name) { return name.replace(/[^A-Za-z& ]/g, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase(); },
+  // opts.card: selection/dex cards — no initials, hero logo as the background layer behind the art
   portrait(ids, name, role, opts = {}) {
-    // file names can be ids (black-panther) or display names (black panther); spaces and & are URL-encoded
     const enc = (id) => encodeURIComponent(id);
     const cands = [];
     const folders = opts.sprite ? ['sprites', 'heroes'] : ['heroes'];
     for (const dir of folders) for (const id of [...new Set(ids.filter(Boolean))]) for (const x of EXT) cands.push(`/images/${dir}/${enc(id)}.${x}`);
     const logoIds = opts.logo ? [...new Set([].concat(opts.logo).filter(Boolean))] : [];
     const logo = logoIds.flatMap((id) => EXT.map((x) => `/images/logos/${enc(id)}.${x}`));
-    return `<div class="portrait fallback role-${role}"><span class="initials">${this.initials(name)}</span>`
-      + `<img class="art" alt="" src="${cands[0]}" data-c="${cands.slice(1).join('|')}" onerror="imgErr(this)">`
-      + (logo.length ? `<img class="logo" alt="" src="${logo[0]}" data-c="${logo.slice(1).join('|')}" onerror="imgErr(this)">` : '')
-      + `</div>`;
+    const logoImg = (cls) => (logo.length ? `<img class="${cls}" alt="" src="${logo[0]}" data-c="${logo.slice(1).join('|')}" onerror="imgErr(this)">` : '');
+    const art = `<img class="art" alt="" src="${cands[0]}" data-c="${cands.slice(1).join('|')}" onerror="imgErr(this)">`;
+    if (opts.card) return `<div class="portrait card-art role-${role}">${logoImg('logo-bg')}${art}</div>`;
+    return `<div class="portrait fallback role-${role}"><span class="initials">${this.initials(name)}</span>${art}${logoImg('logo')}</div>`;
   },
-  rosterPortrait(r, opts) {
+  cardIds(f, r, skin) {
+    const ids = [];
+    if (skin && r && r.skins && r.skins[skin]) ids.push(r.skins[skin].toLowerCase());
+    if (f.base === 'hulk') ids.push('bruce banner');
+    return [...ids, f.id, f.name.toLowerCase(), f.img, f.base, r && r.name.toLowerCase()];
+  },
+  rosterPortrait(r, opts = {}) {
     const f = this.data.forms[r.roles ? r.roles.Duelist : r.startForm];
-    const nm = r.name.toLowerCase();
-    return this.portrait([r.id, nm, f.img, f.name.toLowerCase()], r.name, r.roles ? 'Any' : r.role, { logo: [r.id, nm], ...opts });
+    return this.portrait(this.cardIds(f, r), r.name, r.roles ? 'Any' : r.role, { card: true, logo: [r.id, r.name.toLowerCase()], ...opts });
+  },
+  cardPortrait(formId, skin) {
+    const f = this.data.forms[formId]; const r = this.rosterById[f.base];
+    return this.portrait(this.cardIds(f, r, skin), f.name, f.role, { card: true, logo: [f.base, r && r.name.toLowerCase()] });
   },
   // opts.sprite: battle board — uses images/sprites first, then the card art in images/heroes
   formPortrait(formId, opts = {}) {
@@ -97,7 +106,7 @@ const App = {
     const prob = this.teamProblem(this.team);
     const teamHtml = this.team.length ? this.team.map((e) => {
       const f = this.data.forms[this.entryForm(e)];
-      return `<div style="width:64px;text-align:center;font-size:11px">${this.formPortrait(f.id, { skin: e.skin })}<div>${this.entryName(e)}</div></div>`;
+      return `<div style="width:64px;text-align:center;font-size:11px">${this.cardPortrait(f.id, e.skin)}<div>${this.entryName(e)}</div></div>`;
     }).join('') : '<span class="muted">No team yet — build one first.</span>';
     $app.innerHTML = `
       <div class="home">
@@ -138,7 +147,7 @@ const App = {
       const roleSel = r.roles ? `<select onchange="App.setRole(${i},this.value)">${ROLES.map((x) => `<option ${x === (e.role || 'Duelist') ? 'selected' : ''}>${x}</option>`).join('')}</select>` : `<span class="role-chip role-${f.role}">${f.role}</span>`;
       const skinSel = r.skins ? `<select onchange="App.setSkin(${i},this.value)"><option value="">${r.name}</option>${Object.entries(r.skins).map(([k, n]) => `<option value="${k}" ${e.skin === k ? 'selected' : ''}>${n}</option>`).join('')}</select>` : '';
       const label = e.skin && r.skins ? r.skins[e.skin] : r.name;
-      return `<div class="slot"><span class="x" onclick="App.removeHero(${i})">✕</span>${this.formPortrait(f.id, { skin: e.skin })}<div><b>${label}</b></div>${roleSel}${skinSel}</div>`;
+      return `<div class="slot"><span class="x" onclick="App.removeHero(${i})">✕</span>${this.cardPortrait(f.id, e.skin)}<div><b>${label}</b></div>${roleSel}${skinSel}</div>`;
     }).join('');
     $app.innerHTML = `
       <div class="builder">
@@ -258,12 +267,12 @@ const App = {
     const pool = me.team.map((e) => {
       const f = this.data.forms[this.entryForm(e)];
       const cls = this.starterSel === e.hero ? 'sel' : placedHero(e.hero) ? 'placed' : '';
-      return `<div class="hero-card role-${f.role} ${cls}" onclick="App.starterPick('${e.hero}')">${this.formPortrait(f.id, { skin: e.skin })}<div class="name">${this.entryName(e)}</div><span class="role-chip role-${f.role}">${f.role}</span></div>`;
+      return `<div class="hero-card role-${f.role} ${cls}" onclick="App.starterPick('${e.hero}')">${this.cardPortrait(f.id, e.skin)}<div class="name">${this.entryName(e)}</div><span class="role-chip role-${f.role}">${f.role}</span></div>`;
     }).join('');
-    const foePool = foe.team.map((e) => { const f = this.data.forms[this.entryForm(e)]; return `<div class="hero-card role-${f.role}" oncontextmenu="event.preventDefault();App.heroModal('${e.hero}')">${this.formPortrait(f.id, { skin: e.skin })}<div class="name">${this.entryName(e)}</div></div>`; }).join('');
+    const foePool = foe.team.map((e) => { const f = this.data.forms[this.entryForm(e)]; return `<div class="hero-card role-${f.role}" oncontextmenu="event.preventDefault();App.heroModal('${e.hero}')">${this.cardPortrait(f.id, e.skin)}<div class="name">${this.entryName(e)}</div></div>`; }).join('');
     const grid = ['F', 'B'].map((row) => [0, 1, 2, 3, 4].map((lane) => {
       const p = this.placements.find((x) => x.row === row && x.lane === lane);
-      const inner = p ? (() => { const e = me.team.find((x) => x.hero === p.hero); const f = this.data.forms[this.entryForm(e)]; return `<div class="unit">${this.formPortrait(f.id, { skin: e.skin })}<div class="uname">${this.entryName(e)}</div></div>`; })() : `<span class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px">${row === 'F' ? 'Front' : 'Back'}</span>`;
+      const inner = p ? (() => { const e = me.team.find((x) => x.hero === p.hero); const f = this.data.forms[this.entryForm(e)]; return `<div class="unit">${this.cardPortrait(f.id, e.skin)}<div class="uname">${this.entryName(e)}</div></div>`; })() : `<span class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px">${row === 'F' ? 'Front' : 'Back'}</span>`;
       return `<div class="tile mine ${this.starterSel ? 'can-move' : ''}" onclick="App.starterPlace('${row}',${lane})">${inner}</div>`;
     }).join('')).join('');
     const roles = this.placements.map((p) => this.entryRole(me.team.find((e) => e.hero === p.hero)));
