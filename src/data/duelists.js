@@ -53,7 +53,7 @@ module.exports = [
     kit: {
       basic: B('Red Room Rifle', 'line', 2, 60),
       a1: ab('Straight Shooter', 'pierce', 0, 110, 3),
-      a2: ab('Edge Dancer', 'melee', 1, 80, 3, { effects: [PUSH], d: 'pushes the target to its Back row' }),
+      a2: ab('Edge Dancer', 'melee', 1, 80, 3, { effects: [PUSH], d: 'pushes the target one row back' }),
       ult: ab('Electro-Plasma Explosion', 'lob', 'all', 120, 0, { area: true, edgePower: 60, effects: [S('slow', 2)], d: '120 center / 60 touching; Slows for 2 rounds' }),
     },
   }),
@@ -94,7 +94,7 @@ module.exports = [
       basic: B('Optic Blast', 'line', 1, 60),
       a1: ab('Ricochet Force', 'line', 2, 70, 3, { effects: [{ t: 'bounce', n: 2, power: 70 }], self: [bonus(60, { rounds: 2 })], d: 'bounces to up to 2 more enemies; Cyclops gains 60 Bonus HP' }),
       a2: ab('Propulsion Burst', 'line', 0, 70, 3, { effects: [PUSH, S('slow', 1)], d: 'pushes and Slows; Cyclops may move 1 tile afterward', custom: (ctx) => { if (ctx.state.act) ctx.state.act.extraMove = 1; } }),
-      ult: ab('Ruby Rage', 'lanes', 1, 100, 0, { d: 'hits both rows in 3 lanes; destroys walls, deployables and Bonus HP in its path first',
+      ult: ab('Ruby Rage', 'lanes', 1, 100, 0, { d: 'hits every row in 3 lanes; destroys walls, deployables and Bonus HP in its path first',
         pre: (ctx, api) => {
           const side = 1 - ctx.unit.side;
           for (const o of [...ctx.state.objects]) if (o.side === side && Math.abs(o.lane - ctx.unit.lane) <= 1 && (o.kind === 'wall' || o.kind === 'deployable') && o.owner !== ctx.unit.owner) api.removeObject(ctx.state, o, 'destroyed');
@@ -115,7 +115,7 @@ module.exports = [
       } },
     kit: {
       basic: B('Justice Jab', 'melee', 0, 70, { d: '+1 Fury' }),
-      a1: ab("Devil's Latch", 'reach', 1, 70, 3, { effects: [PULL], d: 'pulls the target to its Front row; +1 Fury' }),
+      a1: ab("Devil's Latch", 'reach', 1, 70, 3, { effects: [PULL], d: 'pulls the target one row forward; +1 Fury' }),
       a2: ab('Objection!', 'self', 0, 0, 3, { self: [{ t: 'status', id: 'blockNext', untilNext: true, extra: { reflect: true } }], d: 'blocks the next attack completely; a blocked Line attack is reflected at 50%' }),
       ult: ab('Let the Devil Out', 'lanes', 1, 70, 0, { effects: [S('blind', 2)], d: 'Blinds every enemy within L1; Daredevil gains 2 Fury', custom: (ctx) => { ctx.unit.counters.fury = 2; } }),
     },
@@ -152,7 +152,7 @@ module.exports = [
       a1: ab('Smoky Snare', 'enemyTile', 2, 0, 3, { noTrapStack: true, d: 'hidden trap: 70 damage + Root when an enemy steps on it',
         custom: (ctx, api) => H.trap(ctx.state, api, ctx.unit, ctx.target, { type: 'snare', name: 'Smoky Snare', power: 70, statuses: [{ id: 'root', acts: 1 }], hidden: true }) }),
       a2: ab('Helix Advance', 'self', 0, 0, 3, { self: [S('piercer')], d: 'move 1 tile; her next basic becomes Monster-Piercer (Pierce, 110)', custom: (ctx) => { if (ctx.state.act) ctx.state.act.extraMove = 1; } }),
-      ult: ab('Apex Predator', 'pierce', 2, 110, 0, { effects: [S('slow', 1)], d: 'the Glartrox charges down a lane (both rows) + Slow, then bites the first enemy there for 60 at round end',
+      ult: ab('Apex Predator', 'pierce', 2, 110, 0, { effects: [S('slow', 1)], d: 'the Glartrox charges down a lane (all 3 rows) + Slow, then bites the first enemy there for 60 at round end',
         custom: (ctx) => { ctx.state.delayed.push({ type: 'glartrox', round: ctx.state.round, src: ctx.unit.uid, lane: ctx.target.lane, power: 60 }); } }),
     },
   }),
@@ -177,7 +177,7 @@ module.exports = [
           api.addBonus(ctx.state, ctx.unit, 120, { rounds: 2 });
           ctx.unit.counters.harvest = 30;
         } }),
-      ult: ab('All-Black', 'every', 1, 0, 0, { d: '4 strikes of 60 split among enemies within L1 (either row)',
+      ult: ab('All-Black', 'every', 1, 0, 0, { d: '4 strikes of 60 split among enemies within L1 (any row)',
         custom: (ctx, api) => {
           const es = api.enemiesOf(ctx.state, ctx.unit.owner).filter((e) => Math.abs(e.lane - ctx.unit.lane) <= 1 && !api.hasStatus(e, 'untargetable'));
           for (let i = 0; i < 4 && es.length; i++) { const e = es[i % es.length]; if (e.alive) api.dealDamage(ctx.state, ctx.unit, e, 60, ctx.opts); }
@@ -191,7 +191,7 @@ module.exports = [
     kit: {
       basic: B('Blast Arrow', 'line', 2, 60),
       a1: ab('Hypersonic Arrow', 'pierce', 0, 90, 3, { effects: [S('slow', 1)], d: 'Slows everything hit' }),
-      a2: ab('Crescent Slash', 'melee', 0, 80, 3, { effects: [PUSH], d: 'pushes the target to its Back row' }),
+      a2: ab('Crescent Slash', 'melee', 0, 80, 3, { effects: [PUSH], d: 'pushes the target one row back' }),
       ult: ab("Hunter's Sight", 'every', 'all', 90, 0, { d: 'hits every enemy' }),
     },
   }),
@@ -271,7 +271,7 @@ module.exports = [
       } } },
     kit: {
       basic: B('Stretch Punch', 'melee', 1, 70, { d: 'long arms reach an adjacent lane' }),
-      a1: ab('Distended Grip', 'reach', 0, 70, 3, { effects: [PULL], d: 'pulls the target to its Front row' }),
+      a1: ab('Distended Grip', 'reach', 0, 70, 3, { effects: [PULL], d: 'pulls the target one row forward' }),
       a2: ab('Reflexive Rubber', 'self', 0, 0, 3, { self: [{ t: 'status', id: 'reflect', value: 2 }], d: 'the next 2 Line attacks against him are reflected at 50%' }),
       ult: ab('Brainiac Bounce', 'lob', 'all', 110, 0, { area: true, effects: [S('slow', 1)], d: 'Slows everything hit' }),
     },
@@ -291,7 +291,7 @@ module.exports = [
       } } },
     kit: {
       basic: B('Crescent Dart', 'line', 1, 60),
-      a1: ab('Ancient Ankh', 'lob', 'all', 0, 3, { area: true, d: 'zone on an enemy tile + touching (2 rounds); pulls Back-row enemies inside to their Front row',
+      a1: ab('Ancient Ankh', 'lob', 'all', 0, 3, { area: true, d: 'zone on an enemy tile + touching (2 rounds); pulls enemies inside one row forward',
         custom: (ctx, api) => {
           const t = ctx.target; const tiles = [t, ...api.touching(t)];
           H.zone(ctx.state, api, ctx.unit, tiles, { name: 'Ancient Ankh', type: 'ankh', rounds: 2, blind: ctx.unit.teamups.includes('luminous-moon') });
@@ -374,7 +374,7 @@ module.exports = [
     kit: {
       basic: B('Spider-Power', 'melee', 0, 70),
       a1: ab('Spider-Tracer', 'line', 1, 60, 2, { effects: [mark('tracer', 2)], d: 'marks the target with a Tracer (2 rounds)' }),
-      a2: ab('Get Over Here!', 'reach', 1, 80, 3, { effects: [{ t: 'ifMarked', mark: 'tracer', bonus: 40, consume: true }, PULL], d: 'pulls the target to its Front row; +40 Power on a Tracer target' }),
+      a2: ab('Get Over Here!', 'reach', 1, 80, 3, { effects: [{ t: 'ifMarked', mark: 'tracer', bonus: 40, consume: true }, PULL], d: 'pulls the target one row forward; +40 Power on a Tracer target' }),
       ult: ab('Spectacular Spin', 'lob', 'all', 90, 0, { area: true, d: 'Stuns the center target', onEachHit: (h, api) => { if (!h.hit.edge && h.target.uid) api.addStatus(h.state, h.target, 'stun', {}); } }),
     },
   }),
@@ -420,7 +420,7 @@ module.exports = [
       basic: B('Wind Blade', 'line', 1, 60),
       a1: ab('Bolt Rush', 'pierce', 0, 90, 2),
       a2: ab('Goddess Boost', 'self', 0, 0, 3, { self: [S('goddess', 2)], d: 'doubles her Weather Control bonus for 2 rounds' }),
-      ult: ab('Omega Hurricane', 'lanes', 1, 100, 0, { effects: [PULL], d: 'hits both rows in 3 lanes; pulls Back-row enemies forward' }),
+      ult: ab('Omega Hurricane', 'lanes', 1, 100, 0, { effects: [PULL], d: 'hits every row in 3 lanes; pulls enemies behind the Front row one row forward' }),
     },
   }),
   form({
@@ -450,7 +450,7 @@ module.exports = [
       } },
     kit: {
       basic: B('Roterstern', 'line', 1, 70),
-      a1: ab('Bionic Hook', 'line', 1, 70, 3, { effects: [PULL, S('slow', 1)], d: 'pulls the target to its Front row and Slows it' }),
+      a1: ab('Bionic Hook', 'line', 1, 70, 3, { effects: [PULL, S('slow', 1)], d: 'pulls the target one row forward and Slows it' }),
       a2: ab('Tainted Voltage', 'sweep', 1, 80, 2, { effects: [S('slow', 1)], d: 'Slows everything hit' }),
       ult: ab('Kraken Impact', 'lob', 'all', 120, 0, { area: true, edgePower: 60, d: 'if it KOs, he can use it once more right away',
         custom: (ctx) => {

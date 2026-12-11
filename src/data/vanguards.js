@@ -19,7 +19,7 @@ module.exports = [
     },
     kit: {
       basic: B('Spear of Ichors', 'melee', 0, 70),
-      a1: ab("Assassin's Charge", 'reach', 0, 90, 3, { effects: [PUSH], d: 'pushes the target to its Back row' }),
+      a1: ab("Assassin's Charge", 'reach', 0, 90, 3, { effects: [PUSH], d: 'pushes the target one row back' }),
       a2: ab('Shielded Stance', 'self', 0, 0, 3, { self: [bonus(100, { untilNext: true }), S('stance', null, null, { untilNext: true })], d: '100 Bonus HP until her next activation; hits she takes add up to +40 Power to her next attack' }),
       ult: ab("Heaven's Retribution", 'lob', 'all', 110, 0, { area: true, effects: [S('root', 1)], d: 'Roots everything hit; allies gain 60 Bonus HP',
         custom: (ctx, api) => { for (const a of api.alliesOf(ctx.state, ctx.unit.owner)) api.addBonus(ctx.state, a, 60, { rounds: 2 }); } }),
@@ -89,14 +89,14 @@ module.exports = [
   }),
   form({
     id: 'doctor-strange', base: 'doctor-strange', name: 'Doctor Strange', role: 'Vanguard', hp: 650, atk: 95, def: 45, spd: 55, trait: 'Standard',
-    passive: { name: 'Mystic Vigil', text: 'The Back-row ally directly behind Strange takes −15% damage.',
+    passive: { name: 'Mystic Vigil', text: 'Allies behind Strange in his lane take −15% damage.',
       hooks: { allyIncomingPower: (c) => (c.source.row === 'F' && c.target.row !== 'F' && c.target.lane === c.source.lane ? c.value * 0.85 : c.value) } },
     kit: {
       basic: B('Daggers of Denak', 'line', 0, 60),
       a1: ab('Shield of the Seraphim', 'ally', 1, 0, 2, { allyEffects: [bonus(150, { untilNext: true })], d: '150-HP barrier on Strange or an adjacent ally until his next activation' }),
       a2: ab('Maelstrom of Madness', 'lob', 'all', 80, 3, { area: true, d: '+1 Power per 2 damage Strange took since his last activation (max +60)',
         pre: (ctx) => { const add = Math.min(60, Math.floor((ctx.unit.flags.dmgTakenSinceLast || 0) / 2)); ctx.action.power += add; ctx.action.edgePower = ctx.action.power; } }),
-      ult: ab('Eye of Agamotto', 'lanes', 1, 90, 0, { effects: [S('vulnerable', 2)], d: 'hits both rows in 3 lanes; Vulnerable for 2 rounds' }),
+      ult: ab('Eye of Agamotto', 'lanes', 1, 90, 0, { effects: [S('vulnerable', 2)], d: 'hits every row in 3 lanes; Vulnerable for 2 rounds' }),
     },
   }),
   form({
@@ -118,7 +118,7 @@ module.exports = [
           ctx.action.power += 10 * c.streak;
         } }),
       a1: ab("Mind's Aegis", 'anyTile', 2, 0, 3, { d: 'Wall (150 HP, 2 rounds) on any empty tile, either side', custom: (ctx, api) => H.wall(ctx, api, { hp: 150, rounds: 2, name: "Mind's Aegis" }) }),
-      a2: ab('Crystal Kick', 'melee', 0, 90, 3, { effects: [PUSH], d: 'pushes the target to its Back row' }),
+      a2: ab('Crystal Kick', 'melee', 0, 90, 3, { effects: [PUSH], d: 'pushes the target one row back' }),
       ult: ab('Psionic Seduction', 'sweep', 1, 60, 0, { effects: [S('stun')], self: [{ t: 'ultFreeze', rounds: 1 }], d: 'Stuns the enemy Front row in 3 lanes; the enemy Ultimate bar gains nothing next round' }),
     },
   }),
@@ -257,7 +257,7 @@ module.exports = [
           const t = ctx.target; const tiles = [t, ...api.touching(t)];
           ctx.state.lastVeil = H.zone(ctx.state, api, ctx.unit, tiles, { name: 'Abyssal Veil', rounds: 2, type: 'veil', roundEndDamage: ctx.unit.teamups.includes('chaos-collision') ? 30 : 0 }).id;
         } }),
-      ult: ab('Demon of the End', 'lanes', 1, 70, 0, { effects: [{ t: 'bonusIf', when: (h) => h.target.lane === h.unit.lane, bonus: 40 }], self: [bonus(100, { rounds: 2 })], d: 'hits both rows in 3 lanes: 70 to the side lanes, 110 to his own; Hood gains 100 Bonus HP' }),
+      ult: ab('Demon of the End', 'lanes', 1, 70, 0, { effects: [{ t: 'bonusIf', when: (h) => h.target.lane === h.unit.lane, bonus: 40 }], self: [bonus(100, { rounds: 2 })], d: 'hits every row in 3 lanes: 70 to the side lanes, 110 to his own; Hood gains 100 Bonus HP' }),
     },
   }),
   form({
@@ -266,7 +266,7 @@ module.exports = [
       hooks: { incomingDamage: (c) => { if (!c.target.flags.firstHitTaken && c.attacker && c.attacker.uid) { c.target.flags.firstHitTaken = true; return c.value * 0.8; } return c.value; } } },
     kit: {
       basic: B('Rocky Jab', 'melee', 0, 70),
-      a1: ab('Yancy Street Charge', 'reach', 0, 90, 3, { effects: [PUSH], d: 'pushes the target to its Back row' }),
+      a1: ab('Yancy Street Charge', 'reach', 0, 90, 3, { effects: [PUSH], d: 'pushes the target one row back' }),
       a2: ab('Stone Haymaker', 'sweep', 1, 90, 3, { d: 'hits the enemy Front row in 3 lanes' }),
       ult: ab("Clobberin' Time", 'sweep', 1, 110, 0, { effects: [PUSH, S('slow', 1)], d: 'pushes back and Slows everything hit' }),
     },
@@ -297,7 +297,7 @@ module.exports = [
     kit: {
       basic: B('Dark Predation', 'melee', 0, 70),
       a1: ab('Venom Swing', 'reach', 1, 90, 3, { self: [bonus(60, { rounds: 2 })], d: 'Venom gains 60 Bonus HP' }),
-      a2: ab('Cellular Corrosion', 'sweep', 1, 70, 3, { effects: [S('slow', 1)], d: 'Slows everything hit and pulls a Back-row enemy in his lane forward',
+      a2: ab('Cellular Corrosion', 'sweep', 1, 70, 3, { effects: [S('slow', 1)], d: 'Slows everything hit and pulls the rearmost enemy in his lane one row forward',
         custom: (ctx, api) => { const b = ['B', 'M'].map((row) => api.unitAt(ctx.state, { side: 1 - ctx.unit.side, row, lane: ctx.unit.lane })).find((x) => x && x.owner !== ctx.unit.owner); if (b) api.pull(ctx.state, ctx.unit, b); } }),
       ult: ab('Feast of the Abyss', 'lob', 'all', 120, 0, { area: true, d: 'Venom gains Bonus HP equal to damage dealt (max 200)',
         custom: (ctx, api) => api.addBonus(ctx.state, ctx.unit, Math.min(200, H.dealt(ctx)), { rounds: 2 }) }),

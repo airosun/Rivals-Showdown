@@ -98,14 +98,14 @@ module.exports = [
           api.addBonus(h.state, h.target, h.unit.teamups.includes('first-family') ? 200 : 150, { rounds: 2 });
           if (h.unit.teamups.includes('united-siblings')) api.addStatus(h.state, h.target, 'shieldBurn', { rounds: 2 });
         } }),
-      a2: ab('Force Physics', 'line', 0, 50, 3, { d: 'pushes a Front-row target back or pulls a Back-row target forward',
+      a2: ab('Force Physics', 'line', 0, 50, 3, { d: 'pushes a Front-row target one row back, or pulls a target further back one row forward',
         onEachHit: (h, api) => { if (!h.target.uid || !h.target.alive) return; if (h.target.row === 'F') api.push(h.state, h.unit, h.target); else api.pull(h.state, h.unit, h.target); } }),
       ult: ab('Invisible Boundary', 'allies', 0, 0, 0, { allyEffects: [S('noLineLob', 1), regen(50, 1)], d: 'all allies can\'t be hit by Line or Lob attacks for 1 round and heal 50 at their next activation' }),
     },
   }),
   form({
     id: 'jeff', base: 'jeff', name: 'Jeff the Land Shark', role: 'Strategist', hp: 250, atk: 75, def: 10, spd: 65, trait: 'Standard',
-    passive: { name: 'Hide and Seek', text: 'While in the Back row with an ally directly in front of him, Jeff can\'t be hit by Line attacks.',
+    passive: { name: 'Hide and Seek', text: 'While an ally stands directly in front of him, Jeff can\'t be hit by Line attacks.',
       hooks: { isLineImmune: (c, api) => { if (!api.rowAhead(c.unit.row)) return c.value; const f = api.unitAt(c.state, { side: c.unit.side, row: api.rowAhead(c.unit.row), lane: c.unit.lane }); return f && f.owner === c.unit.owner ? true : c.value; } } },
     kit: {
       basic: B('Joyful Splash', 'line', 1, 40, { heal: 60, d: 'heals an ally 60 or damages an enemy 40' }),
