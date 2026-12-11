@@ -47,7 +47,8 @@ const App = {
     // file names can be ids (black-panther) or display names (black panther); spaces and & are URL-encoded
     const enc = (id) => encodeURIComponent(id);
     const cands = [];
-    for (const id of [...new Set(ids.filter(Boolean))]) for (const x of EXT) cands.push(`/images/heroes/${enc(id)}.${x}`);
+    const folders = opts.sprite ? ['sprites', 'heroes'] : ['heroes'];
+    for (const dir of folders) for (const id of [...new Set(ids.filter(Boolean))]) for (const x of EXT) cands.push(`/images/${dir}/${enc(id)}.${x}`);
     const logoIds = opts.logo ? [...new Set([].concat(opts.logo).filter(Boolean))] : [];
     const logo = logoIds.flatMap((id) => EXT.map((x) => `/images/logos/${enc(id)}.${x}`));
     return `<div class="portrait fallback role-${role}"><span class="initials">${this.initials(name)}</span>`
@@ -60,10 +61,11 @@ const App = {
     const nm = r.name.toLowerCase();
     return this.portrait([r.id, nm, f.img, f.name.toLowerCase()], r.name, r.roles ? 'Any' : r.role, { logo: [r.id, nm], ...opts });
   },
-  formPortrait(formId) {
+  // opts.sprite: battle board — uses images/sprites first, then the card art in images/heroes
+  formPortrait(formId, opts = {}) {
     const f = this.data.forms[formId];
     const r = this.rosterById[f.base];
-    return this.portrait([f.id, f.name.toLowerCase(), f.img, f.base, r && r.name.toLowerCase()], f.name, f.role);
+    return this.portrait([f.id, f.name.toLowerCase(), f.img, f.base, r && r.name.toLowerCase()], f.name, f.role, opts);
   },
   objImage(o) {
     const name = o.type ? (this.data.deployables[o.type] || {}).image || (o.type === 'mine' ? 'arachno-mine' : o.type) : this.data.objectImages[o.name];
@@ -316,7 +318,7 @@ const App = {
     const idx = v.order.indexOf(v.active);
     const orderHtml = v.order.map((uid, i) => {
       const u = v.units[uid]; if (!u) return '';
-      return `<div class="o ${u.owner === seat ? 'me' : 'foe'} ${uid === v.active ? 'now' : ''} ${i < idx || !u.alive ? 'done' : ''}" title="${esc(u.name)}">${this.formPortrait(u.form)}</div>`;
+      return `<div class="o ${u.owner === seat ? 'me' : 'foe'} ${uid === v.active ? 'now' : ''} ${i < idx || !u.alive ? 'done' : ''}" title="${esc(u.name)}">${this.formPortrait(u.form, { sprite: true })}</div>`;
     }).join('');
     const ult = (p, mine) => `<div class="ultbar ${p.ult >= 100 ? 'full' : ''}"><div class="row" style="justify-content:space-between"><b style="color:${mine ? 'var(--me)' : 'var(--foe)'}">${esc(p.name)}${p.isBot ? ' (CPU)' : ''}</b><span>${Math.floor(p.ult)}% Ultimate${p.ultFrozen ? ' · frozen' : ''}</span></div><div class="bar"><div class="fill" style="width:${Math.min(100, p.ult)}%"></div></div></div>`;
 
@@ -360,7 +362,7 @@ const App = {
     const chips = u.statuses.map((s) => STATUS_LABEL[s.id] ? `<span class="chip ${STATUS_LABEL[s.id][1]}">${STATUS_LABEL[s.id][0]}${s.acts ? ' ' + s.acts : s.rounds ? ' ' + s.rounds : ''}</span>` : '').join('')
       + u.marks.map((m) => `<span class="chip mark">${m.id}</span>`).join('');
     return `<div class="unit ${u.owner === seat ? '' : 'foe'} ${isActive ? 'active' : ''}" title="${esc(u.name)} — ${u.hp}/${u.maxHp}${bonus ? ' +' + bonus : ''}" oncontextmenu="event.preventDefault();App.heroModal('${this.baseRosterId(u)}')">
-      ${this.formPortrait(u.form)}<div class="chips">${chips}</div><div class="uname">${esc(u.name)} ${u.hp}${bonus ? `+${bonus}` : ''}</div>
+      ${this.formPortrait(u.form, { sprite: true })}<div class="chips">${chips}</div><div class="uname">${esc(u.name)} ${u.hp}${bonus ? `+${bonus}` : ''}</div>
       <div class="hp"><i style="width:${pct}%"></i><b style="left:${pct}%;width:${bpct}%"></b></div></div>`;
   },
   baseRosterId(u) { return this.data.forms[u.form].base; },

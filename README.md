@@ -21,7 +21,8 @@ On Render: a **Web Service** with build command `npm install` and start command 
 
 | Folder | What goes there |
 | --- | --- |
-| `public/images/heroes/` | One image per hero, named by hero id (e.g. `black-panther.png`). Optional extra images for forms (`hulk-monster.png`, `cloak-dagger-cloak.png`, …). |
+| `public/images/heroes/` | Card art used in the Herodex, Team Builder and starter selection. One image per hero, named by hero id (e.g. `black-panther.png`). Optional extra images for forms (`hulk-monster.png`, `cloak-dagger-cloak.png`, …). |
+| `public/images/sprites/` | Battle sprites: what heroes look like on the battle board and turn-order strip. Falls back to the card art in `heroes/`. |
 | `public/images/logos/` | Optional hero logos, same file names; shown on hero cards in the Team Builder and Herodex. |
 | `public/images/deployables/` | Optional images for walls, traps and deployables (`spider-nest.png`, `ironwood-wall.png`, …). |
 
