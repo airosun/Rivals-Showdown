@@ -46,8 +46,8 @@ main { padding: 18px; max-width: 1400px; margin: 0 auto; }
 .hero-card:hover { border-color: var(--role); }
 .hero-card.picked { border-color: var(--accent); opacity: .55; }
 .hero-card .name { margin-top: 4px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.slot { background: var(--panel2); border: 1px dashed var(--line); border-radius: 10px; min-height: 120px; padding: 6px; font-size: 12px; text-align: center; }
+.slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.slot { background: var(--panel2); border: 1px dashed var(--line); border-radius: 10px; min-height: 160px; padding: 6px; font-size: 12px; text-align: center; }
 .slot .x { float: right; cursor: pointer; color: var(--muted); }
 .filters { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .filters button.on { border-color: var(--accent); color: var(--accent); }
@@ -151,3 +151,8 @@ main { padding: 18px; max-width: 1400px; margin: 0 auto; }
 .studio-ctrl label { display: flex; gap: 6px; align-items: center; }
 .studio-ctrl input[type=range] { flex: 1; min-width: 0; width: 100%; }
 .studio-file { font-size: 11px; word-break: break-all; }
+
+/* card art is portrait 3:4 everywhere (builder, starters, Herodex, studio) */
+.portrait.card-art { aspect-ratio: 3 / 4; }
+.unit .portrait.card-art { aspect-ratio: auto; }
+.slot select { width: 100%; max-width: 100%; }

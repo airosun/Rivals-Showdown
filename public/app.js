@@ -488,7 +488,8 @@ const Studio = {
   },
   render() {
     const vs = this.variants();
-    const size = this.kind === 'card' ? 140 : 112;
+    // card art is portrait 3:4 (same shape as in the Team Builder and Herodex); battle tiles are square
+    const fw = this.kind === 'card' ? 120 : 112, fh = this.kind === 'card' ? 160 : 112, pad = Math.round(fh * 0.4);
     $app.innerHTML = `<div class="card col">
       <div class="row"><h2 style="margin:0;flex:1">Image Studio</h2>
         ${this.unlocked ? '<span class="check ok">Unlocked</span>' : `<input id="spw" type="password" placeholder="Studio password" value="${esc(this.pw)}"><button onclick="Studio.unlock()">Unlock</button>`}
@@ -501,9 +502,9 @@ const Studio = {
       </div>
       <div class="studio-grid">${vs.map((v, i) => `
         <div class="studio-item" id="si${i}">
-          <div class="studio-stage" style="width:${size * 1.8}px;height:${size * 1.8}px" onmousedown="Studio.dragStart(event,${i})" onwheel="Studio.wheel(event,${i})" ontouchstart="Studio.dragStart(event,${i})">
-            <div class="studio-ghost" style="left:${size * 0.4}px;top:${size * 0.4}px;width:${size}px;height:${size}px"><img class="art" id="sg${i}" alt="" draggable="false"></div>
-            <div class="studio-frame sf-${this.kind}" style="left:${size * 0.4}px;top:${size * 0.4}px;width:${size}px;height:${size}px">
+          <div class="studio-stage" style="width:${fw + pad * 2}px;height:${fh + pad * 2}px" onmousedown="Studio.dragStart(event,${i})" onwheel="Studio.wheel(event,${i})" ontouchstart="Studio.dragStart(event,${i})">
+            <div class="studio-ghost" style="left:${pad}px;top:${pad}px;width:${fw}px;height:${fh}px"><img class="art" id="sg${i}" alt="" draggable="false"></div>
+            <div class="studio-frame sf-${this.kind}" style="left:${pad}px;top:${pad}px;width:${fw}px;height:${fh}px">
             ${this.kind === 'card' ? `<div class="portrait card-art role-${v.role}" style="height:100%">${this.logoTag(v)}${this.imgTag(v, i)}</div>` : `<div class="portrait" style="height:100%">${this.imgTag(v, i)}</div>`}
             </div>
           </div>
