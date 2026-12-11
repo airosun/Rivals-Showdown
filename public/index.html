@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rivals Showdown</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" onclick="App.go('home')">RIVALS <span>SHOWDOWN</span></div>
+    <nav>
+      <button onclick="App.go('builder')">Team Builder</button>
+      <button onclick="App.go('dex')">Herodex</button>
+      <button onclick="App.go('rules')">How to play</button>
+    </nav>
+  </header>
+  <main id="app"></main>
+  <div id="toast"></div>
+  <div id="modal" class="modal hidden" onclick="if(event.target===this)App.closeModal()"><div class="modal-body" id="modal-body"></div></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

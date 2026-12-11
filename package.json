@@ -1,0 +1,17 @@
+{
+  "name": "rivals-showdown",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rivals Showdown - a Marvel Rivals team tactics battler (fan project)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "simulate": "node scripts/simulate.js 200 --heroes",
+    "test": "node scripts/simulate.js 300"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}
